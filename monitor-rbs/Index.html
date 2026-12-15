@@ -101,7 +101,10 @@ h1{letter-spacing:-.3px}
 .nums{gap:6px 18px;padding-top:12px;margin-top:4px;border-top:1px solid var(--linha)}
 section.bloco,.graf>section,#vivoBox,.mapa,.item:first-child{}
 section.bloco{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:20px 22px}
-.graf>section{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:16px 18px}
+.graf>section{background:var(--painel);border:1px solid var(--linha);border-radius:6px;padding:10px 14px 10px}
+.graf{gap:10px!important}.gp>h3{text-align:center;font-size:13px;font-weight:600;opacity:.9}.gp .fig{height:200px}.gp.largo .fig{height:260px}
+.lgt{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}.lgt th{color:var(--sub);font-weight:500;text-align:right;padding:2px 8px}.lgt td{text-align:right;padding:2px 8px;border-top:1px solid var(--linha)}.lgt td:first-child,.lgt th:first-child{text-align:left}
+.lgt i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle}
 #vivoBox{background:linear-gradient(135deg,var(--v1),var(--v2) 60%,var(--painel));border:1px solid var(--vbd);border-radius:18px;padding:20px 22px}
 .vivo b{font-size:40px}.vivo div:first-child b{color:var(--s1)}.vivo div:nth-child(2) b{color:var(--s2)}
 .item,.ev,.uso{border-top-color:var(--linha)}
@@ -144,11 +147,34 @@ dialog{background:var(--painel);border-color:#2c3a4b;border-radius:16px;box-shad
 .tl .med{border:0;background:none;padding:0}.tl .med svg{max-width:300px;margin:auto}.tl #figVivo{margin:0}
 @media(max-width:1100px){.noc{grid-template-columns:repeat(4,minmax(0,1fr))}.tl.s6{grid-column:1/-1}}
 @media(max-width:640px){.noc{grid-template-columns:repeat(2,minmax(0,1fr))}.tl.s3,.tl.s4{grid-column:1/-1}.tl{min-height:130px}.tl .gg .gv{font-size:24px}}
+/* estilo neon: brilho nas linhas, quadros com borda acesa */
+:root{--nbg1:#120f33;--nbg2:#080a17;--nbd:#2c2775;--nglow:#7c4dff55;--ntit:#b9a6ff}
+html[data-tema=dia]{--nbg1:#f3f0ff;--nbg2:#ffffff;--nbd:#d6cffb;--nglow:#7c4dff22;--ntit:#5b3fd1}
+html[data-tema=oceano]{--nbg1:#0b2450;--nbg2:#06122b;--nbd:#1d4b8f;--nglow:#00c8ff44;--ntit:#8fd8ff}
+html[data-tema=grafite]{--nbg1:#2a2216;--nbg2:#121214;--nbd:#4a3b1f;--nglow:#f5b33544;--ntit:#ffd27a}
+.tl,.graf>section,.gbar{background:radial-gradient(130% 120% at 0% 0%,var(--nbg1),var(--nbg2) 65%)!important;border:1px solid var(--nbd)!important;border-radius:12px!important;box-shadow:0 0 26px -12px var(--nglow),inset 0 1px 0 #ffffff0d}
+.tl>figcaption,.gp>h3{color:var(--ntit);text-transform:uppercase;letter-spacing:.6px;font-size:11.5px!important}
+.big.laranja{color:#ffb020;text-shadow:0 0 14px #ffb02099}.porta-st.verde{color:#2bff9a;text-shadow:0 0 16px #2bff9a88}.porta-st.verm{color:#ff3b5c;text-shadow:0 0 16px #ff3b5c99}
+.tl .gg .arcv{filter:drop-shadow(0 0 5px currentColor)}.tl .gg .gv{filter:drop-shadow(0 0 6px currentColor)}
+.barras i{background:linear-gradient(180deg,#ffd166,#ff6b2c)!important;box-shadow:0 0 6px #ff9a3c88}
+.desenha{stroke-dasharray:1;stroke-dashoffset:1;animation:desenha 1.4s ease-out forwards}@keyframes desenha{to{stroke-dashoffset:0}}
+.lgt i{box-shadow:0 0 6px currentColor}
+@media(prefers-reduced-motion:reduce){.desenha{stroke-dashoffset:0;animation:none}}
+/* barra do dashboard, como no Grafana */
+.gbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:6px;padding:8px 12px}
+.gpath{display:flex;align-items:center;gap:8px;font-size:15px;margin-right:auto}.gsel{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--sub)}.gsel select{min-height:36px;padding:0 10px;margin:0;width:auto}
+.gbar .seg button{min-height:34px;font-size:13px}.gsel2{font-size:12px}
+.tl.todas{min-height:118px;cursor:pointer;color:inherit;font:inherit;text-align:center;align-items:stretch}.tl.todas .cap{font-size:12px;font-weight:600;opacity:.8}.tl.todas .nmrb{font-size:15px;font-weight:600;margin-bottom:2px}.tl.todas small{color:var(--sub);font-size:11.5px;margin-top:4px}
+.tl.todas.sel{outline:2px solid var(--acc);outline-offset:-2px}.tl.todas:hover{border-color:var(--sub)}
+.dtit{margin:18px 0 0;font-size:24px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.dtit .st{font:500 15px 'Instrument Sans',system-ui,sans-serif}
+#vivoBox.dashbox{background:none;border:0;padding:0;margin-top:0}
 /* painel frontal das portas, como a frente da RB */
 .frente{display:flex;flex-wrap:wrap;gap:8px;padding:16px;margin:14px 0 6px;border-radius:14px;background:linear-gradient(180deg,#2b3542,#1a212b);border:1px solid #3a4655;box-shadow:inset 0 2px 0 #ffffff14,0 10px 24px -14px #000}
 .rj{width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#c9d3df}.rj .boca{width:44px;height:34px;border-radius:4px;background:#0b0f14;border:2px solid #4b5868;position:relative;clip-path:polygon(0 0,100% 0,100% 72%,78% 72%,78% 100%,22% 100%,22% 72%,0 72%)}
 .rj .led{width:10px;height:10px;border-radius:50%;background:#3b444f;box-shadow:inset 0 1px 2px #000}.rj.on .led{background:#2bd98f;box-shadow:0 0 8px #2bd98f}.rj.sem .led{background:#ff4f5a;box-shadow:0 0 6px #ff4f5a88}.rj.off .boca{opacity:.45}
 .rj.on .boca{border-color:#2bd98f88}.rj small{font-size:11px;line-height:1.2;text-align:center;overflow-wrap:anywhere}.rj.sfp .boca{width:50px;height:20px;clip-path:none;border-radius:2px}
+.reg td{vertical-align:top}.chip.on{background:var(--painel)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.acoes .perigo{border-color:color-mix(in srgb,var(--mau) 55%,transparent);color:var(--mau)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--painel2);border:1px solid var(--linha);font-size:13px}.chip i{width:8px;height:8px;border-radius:50%;background:var(--sub)}.chip.on i{background:var(--okv)}.chip.cai i{background:var(--mau)}
 .acesso{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:10px 0;border-top:1px solid var(--linha)}.acesso .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--painel2);grid-row:span 2}.acesso.mau .ic{background:color-mix(in srgb,var(--mau) 18%,transparent);color:var(--mau)}
 .temas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.temas label{display:block;border:2px solid var(--linha);border-radius:14px;padding:10px;cursor:pointer}.temas input{position:absolute;opacity:0}.temas label:has(input:checked){border-color:var(--acc)}.temas .am{display:block;height:46px;border-radius:9px;margin-bottom:6px}
@@ -173,7 +199,7 @@ main{padding-top:20px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.n
 </form>
 <div id="app" hidden>
   <header><div class="marca"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#122431"/><path d="M5 18h6l3-7 5 13 3-6h7" fill="none" stroke="#29e0b4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Monitor das RBs</b><small>Central da rede</small></span></div><nav aria-label="Telas">
-    <button data-t="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Painel</button><button data-t="visao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M3 21h18"/></svg>Visão geral</button><button data-t="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.5 6.5l3.7 3.7M17.5 6.5l-3.7 3.7M6.5 17.5l3.7-3.7M17.5 17.5l-3.7-3.7"/></svg>Mapa</button><button data-t="quedas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.5"/></svg>Quedas</button><button data-t="busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Buscar</button><button data-t="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Assistente IA</button><button data-t="relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13v4M12 10v7M15 14v3"/></svg>Relatório</button><button data-t="codigo" data-papel="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Adicionar RB</button><button data-t="config" data-papel="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Configurações</button><button data-t="tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Modo TV</button><button data-a="tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-1.7-1.3-2-2.5-2H16a2 2 0 0 1-2-2V6.5C14 5 13.5 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7.5" r="1.2"/><circle cx="8.5" cy="16" r="1.2"/></svg>Cores</button>
+    <button data-t="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/></svg>Dashboard</button><button data-t="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Painel</button><button data-t="visao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M3 21h18"/></svg>Visão geral</button><button data-t="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.5 6.5l3.7 3.7M17.5 6.5l-3.7 3.7M6.5 17.5l3.7-3.7M17.5 17.5l-3.7-3.7"/></svg>Mapa</button><button data-t="quedas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.5"/></svg>Quedas</button><button data-t="registro" data-papel="tecnico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h6M9 13h7M9 17h5"/></svg>Registro</button><button data-t="busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Buscar</button><button data-t="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Assistente IA</button><button data-t="relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13v4M12 10v7M15 14v3"/></svg>Relatório</button><button data-t="codigo" data-papel="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Adicionar RB</button><button data-t="config" data-papel="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Configurações</button><button data-t="tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Modo TV</button><button data-a="tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-1.7-1.3-2-2.5-2H16a2 2 0 0 1-2-2V6.5C14 5 13.5 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7.5" r="1.2"/><circle cx="8.5" cy="16" r="1.2"/></svg>Cores</button>
   </nav></header>
   <main id="tela"></main>
 </div>
@@ -188,7 +214,7 @@ try { usarTema(localStorage.getItem('monitor-tema')); } catch (x) {}
 const $ = s => document.querySelector(s), tela = $('#tela');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mem = { ler(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }, por(k,v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e) {} } };
-let sessao = mem.ler('rb_sessao'), aba = 'painel', aberta = null, periodo = '24h', dados = null, pedido = 0, portasTodas = false, sub = null, eu = { papel: 'ver' }, vigiar = null, alvoVig = null;
+let sessao = mem.ler('rb_sessao'), aba = 'dash', aberta = null, periodo = '24h', dados = null, pedido = 0, portasTodas = false, sub = null, eu = { papel: 'ver' }, vigiar = null, alvoVig = null;
 const NIVEL = { ver: 1, tecnico: 2, admin: 3 }, pode = p => NIVEL[eu.papel] >= NIVEL[p];
 const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -231,6 +257,17 @@ const faixa = r => `<div><div class="faixa" role="img" aria-label="Últimas 24 h
 
 /* ---------- gráfico de linhas ---------- */
 const obs = new ResizeObserver(l => l.forEach(e => e.target._d && e.target._d()));
+/** Curva suave que não passa do valor real (monotônica) */
+function curva(p) {
+  const n = p.length, f = v => v.toFixed(1); if (n < 3) return p.map((q, i) => (i ? 'L' : 'M') + f(q[0]) + ' ' + f(q[1])).join('');
+  const m = [], t = []; for (let i = 0; i < n - 1; i++) m[i] = (p[i + 1][1] - p[i][1])/((p[i + 1][0] - p[i][0]) || 1);
+  t[0] = m[0]; t[n - 1] = m[n - 2]; for (let i = 1; i < n - 1; i++) t[i] = m[i - 1]*m[i] <= 0 ? 0 : 2/(1/m[i - 1] + 1/m[i]);
+  let d = 'M' + f(p[0][0]) + ' ' + f(p[0][1]);
+  for (let i = 0; i < n - 1; i++) { const h = (p[i + 1][0] - p[i][0])/3; d += `C${f(p[i][0] + h)} ${f(p[i][1] + t[i]*h)} ${f(p[i + 1][0] - h)} ${f(p[i + 1][1] - t[i + 1]*h)} ${f(p[i + 1][0])} ${f(p[i + 1][1])}`; }
+  return d;
+}
+const GF = { verde: '#00f0ff', amarelo: '#ff3df2', azul: '#4d8bff', laranja: '#ffb020', vermelho: '#ff3b5c', roxo: '#b36bff', ciano: '#00f0ff' };
+const NEON = id => `<defs><filter id="${id}" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
 function grafico(el, h, series, fmt, teto, curto, lim) {
   const svg = el.querySelector('svg'), dica = el.querySelector('.dica');
   const maior = Math.max(...series.flatMap(s => s.v.filter(v => v != null)), 0);
@@ -245,18 +282,21 @@ function grafico(el, h, series, fmt, teto, curto, lim) {
     // trechos sem leitura = RB fora do ar
     const tem = h.cpu.map(v => v != null), ini = tem.indexOf(true);
     for (let i = Math.max(ini, 0); ini >= 0 && i < h.n; i++) if (!tem[i]) { let j = i; while (j < h.n && !tem[j]) j++; if (j < h.n || j - i > 1) o += `<rect x="${x(i - .5)}" y="8" width="${Math.max(2, x(Math.min(j, h.n - 1)) - x(i) )}" height="${H - B - 8}" fill="var(--mau)" opacity=".16"/>`; i = j; }
-    [0, .5, 1].forEach(f => { o += `<line x1="${E}" x2="${W - 6}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="var(--linha)"/><text x="${E - 8}" y="${y(max*f) + 4}" text-anchor="end">${f ? fmt(max*f) : '0'}</text>`; });
-    const q = W < 420 ? 2 : 4;
+    [0, .25, .5, .75, 1].forEach(f => { o += `<line x1="${E}" x2="${W - 6}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="var(--linha)" ${f ? 'stroke-dasharray="2 4"' : ''}/><text x="${E - 8}" y="${y(max*f) + 4}" text-anchor="end">${f ? fmt(max*f) : '0'}</text>`; });
+    const q = W < 420 ? 3 : 6;
+    for (let k = 0; k <= q; k++) { const i = Math.round((h.n - 1)*k/q); o += `<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${H - B}" stroke="var(--linha)" stroke-dasharray="2 4" opacity=".7"/>`; }
     for (let k = 0; k <= q; k++) { const i = Math.round((h.n - 1)*k/q), t = h.t0 + i*h.passo; o += `<text x="${x(i)}" y="${H - 4}" text-anchor="${k === 0 ? 'start' : k === q ? 'end' : 'middle'}">${curto || periodo === '24h' ? hora(t) : dia(t)}</text>`; }
     const gu = 'ga' + (++gid);
     if (lim && lim < max) o += `<line x1="${E}" x2="${W - 6}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--mau)" stroke-dasharray="5 5" opacity=".8"/><text x="${W - 8}" y="${y(lim) - 5}" text-anchor="end" style="fill:var(--mau)">limite ${fmt(lim)}</text>`;
+    const passoM = Math.max(1, Math.ceil(h.n/(W < 500 ? 8 : 14)));
     series.forEach((s, k) => {
-      let d = '', area = '', solto = '', p = false, ini = 0;
-      const fecha = i => { area += `L${x(i).toFixed(1)} ${y(0).toFixed(1)}L${x(ini).toFixed(1)} ${y(0).toFixed(1)}Z`; };
-      s.v.forEach((v, i) => { if (v == null) { if (p) fecha(i - 1); p = false; return; } const pt = x(i).toFixed(1) + ' ' + y(v).toFixed(1); if (!p) { ini = i; area += 'M' + pt; } else area += 'L' + pt; d += (p ? 'L' : 'M') + pt; if (!p && s.v[i + 1] == null) solto += `<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${s.c}"/>`; p = true; });
-      if (p) fecha(s.v.length - 1);
-      o += `<defs><linearGradient id="${gu}${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${s.c};stop-opacity:${series.length > 1 ? .28 : .4}"/><stop offset="1" style="stop-color:${s.c};stop-opacity:0"/></linearGradient></defs><path d="${area}" fill="url(#${gu}${k})"/>`
-        + `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" style="color:${s.c};filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 60%,transparent))"/>` + solto;
+      const segs = []; let cur = null;
+      s.v.forEach((v, i) => { if (v == null) { cur = null; return; } if (!cur) segs.push(cur = []); cur.push([x(i), y(Math.min(v, max)), i]); });
+      let linha = '', area = '', pontos = '';
+      segs.forEach(sg => { const c = curva(sg); linha += c; area += c + `L${sg[sg.length - 1][0].toFixed(1)} ${y(0).toFixed(1)}L${sg[0][0].toFixed(1)} ${y(0).toFixed(1)}Z`;
+        sg.forEach((q, j) => { if (q[2] % passoM === 0 || j === sg.length - 1 || sg.length === 1) pontos += j === sg.length - 1 ? `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="5" fill="#fff" stroke="${s.c}" stroke-width="3" filter="url(#${gu}n${k})"><animate attributeName="r" values="4;8;4" dur="1.6s" repeatCount="indefinite"/></circle>` : `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" fill="${s.c}" opacity=".9"/>`; }); });
+      o += `<defs><linearGradient id="${gu}${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${s.c};stop-opacity:${series.length > 1 ? .38 : .5}"/><stop offset="1" style="stop-color:${s.c};stop-opacity:.02"/></linearGradient></defs><path d="${area}" fill="url(#${gu}${k})"/>`
+        + NEON(gu + 'n' + k) + `<path class="desenha" pathLength="1" d="${linha}" fill="none" stroke="${s.c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" filter="url(#${gu}n${k})"/>` + pontos;
     });
     svg.innerHTML = o + '<g></g>';
   };
@@ -277,7 +317,7 @@ async function abrir(semLimpar) {
   document.querySelectorAll('nav button').forEach(b => b.dataset.t === aba ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (!semLimpar) tela.innerHTML = '<p class="sub" role="status">Carregando…</p>';
   try {
-    const f = { painel: aberta ? (sub ? telaAparelhos : telaRB) : telaPainel, visao: telaVisao, busca: telaBusca, ia: telaIA, mapa: telaMapa, config: telaConfig, tv: telaTV, quedas: telaQuedas, relatorio: telaRelatorio, codigo: telaCodigo }[aba];
+    const f = { dash: telaDash, painel: aberta ? (sub ? telaAparelhos : telaRB) : telaPainel, visao: telaVisao, busca: telaBusca, ia: telaIA, registro: telaRegistro, mapa: telaMapa, config: telaConfig, tv: telaTV, quedas: telaQuedas, relatorio: telaRelatorio, codigo: telaCodigo }[aba];
     const pronto = await f(); if (n === pedido) { pronto(); if (vivo) pintarSparks(); }
   } catch (e) { if (n === pedido && sessao) { if (semLimpar) avisar('Não consegui atualizar. Vou tentar de novo.'); else tela.innerHTML = `<p class="erro" role="alert">${esc(limpaErro(e))}</p><button class="b2" data-a="recarregar" style="margin-top:12px">Tentar de novo</button>`; } }
 }
@@ -299,11 +339,14 @@ function desenhaViva(el) {
     [0, .5, 1].forEach(f => { o += `<line x1="${E}" x2="${W - 6}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="var(--linha)"/><text x="${E - 8}" y="${y(max*f) + 4}" text-anchor="end">${f ? vel(max*f) : '0'}</text>`; });
     o += `<text x="${E}" y="${H - 4}">10 min atrás</text><text x="${(E + W)/2}" y="${H - 4}" text-anchor="middle">5 min</text><text x="${W - 6}" y="${H - 4}" text-anchor="end">agora</text>`;
   }
-  [[1, 'var(--s1)'], [2, 'var(--s2)']].forEach(([k, cor]) => {
-    let d = '', ar = '', i0 = null; const fecha = (a, b) => { ar += `L${x(b).toFixed(1)} ${y(0).toFixed(1)}L${x(a).toFixed(1)} ${y(0).toFixed(1)}Z`; };
-    pts.forEach((p, i) => { const solto = !d || p[0] - pts[i - 1][0] > 45e3; if (solto && i0 != null) fecha(i0, pts[i - 1][0]); if (solto) i0 = p[0]; const pt = x(p[0]).toFixed(1) + ' ' + y(p[k]).toFixed(1); d += (solto ? 'M' : 'L') + pt; ar += (solto ? 'M' : 'L') + pt; });
-    if (d && c) { fecha(i0, pts[pts.length - 1][0]); o += `<defs><linearGradient id="lv${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cor};stop-opacity:.35"/><stop offset="1" style="stop-color:${cor};stop-opacity:0"/></linearGradient></defs><path d="${ar}" fill="url(#lv${k})"/>`; }
-    if (d) { const u = pts[pts.length - 1]; o += `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${c ? 2.2 : 1.6}" stroke-linejoin="round"/><circle cx="${x(u[0])}" cy="${y(u[k])}" r="${c ? 4 : 2.6}" fill="${cor}"/>`; }
+  [[1, GF.verde], [2, GF.amarelo]].forEach(([k, cor]) => {
+    const segs = []; let cur = null; pts.forEach((p, i) => { if (!cur || p[0] - pts[i - 1][0] > 45e3) segs.push(cur = []); cur.push([x(p[0]), y(p[k])]); });
+    if (!segs.length) return;
+    let linha = '', area = ''; segs.forEach(sg => { const c = curva(sg); linha += c; area += c + `L${sg[sg.length - 1][0].toFixed(1)} ${y(0).toFixed(1)}L${sg[0][0].toFixed(1)} ${y(0).toFixed(1)}Z`; });
+    if (c) o += `<defs><linearGradient id="lv${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cor};stop-opacity:.45"/><stop offset="1" style="stop-color:${cor};stop-opacity:.02"/></linearGradient></defs><path d="${area}" fill="url(#lv${k})"/>`;
+    const u = pts[pts.length - 1]; o += (c ? NEON('lvn' + k) : '') + `<path d="${linha}" fill="none" stroke="${cor}" stroke-width="${c ? 2.6 : 1.8}" stroke-linejoin="round" ${c ? `filter="url(#lvn${k})"` : ''}/>`;
+    if (c) segs.forEach(sg => sg.forEach((q, j) => { if (j % 6 === 0) o += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.8" fill="${cor}" stroke="var(--painel)" stroke-width="1.2"/>`; }));
+    o += c ? `<circle cx="${x(u[0])}" cy="${y(u[k])}" r="5" fill="#fff" stroke="${cor}" stroke-width="3" filter="url(#lvn${k})"/>` : `<circle cx="${x(u[0])}" cy="${y(u[k])}" r="2.6" fill="${cor}"/>`;
   });
   const dica = el.querySelector('.dica');
   if (c && dica) {
@@ -338,7 +381,7 @@ function mesclar(r) {
   return r;
 }
 async function puxar() {
-  if (puxando || !sessao || !dados || document.hidden || $('#dlg').open || sub || !/painel|mapa|tv/.test(aba)) return;
+  if (puxando || !sessao || !dados || document.hidden || $('#dlg').open || sub || !/painel|mapa|tv|dash/.test(aba)) return;
   puxando = true; const a0 = aba, id = aberta;
   try {
     vivo = await api('aovivo', { ids: dados.rbs.map(x => x.id), wan: Object.fromEntries(dados.rbs.map(x => [x.id, x.wan || x.auto])) }); difRelogio = vivo.agora - Date.now(); mesclar(dados);
@@ -402,7 +445,7 @@ function gaugeG(id, sub, max, lim, u) {
 function poeGauge(id, v) {
   const g = $('#' + id); if (!g) return; const max = +g.dataset.max, lim = +g.dataset.lim, n = vazio(v) ? null : Number(v);
   const cor = n == null ? 'var(--sub)' : n >= lim ? '#f2495c' : n >= lim*.75 ? '#fade2a' : '#73bf69', a = g.querySelector('.arcv'), t = g.querySelector('.gv');
-  a.setAttribute('stroke-dasharray', `${n == null ? 0 : Math.min(100, n/max*100).toFixed(1)} 100`); a.setAttribute('stroke', cor);
+  a.setAttribute('stroke-dasharray', `${n == null ? 0 : Math.min(100, n/max*100).toFixed(1)} 100`); a.setAttribute('stroke', cor); a.style.color = cor; g.querySelector('.gv').style.color = cor;
   t.setAttribute('fill', cor); t.textContent = n == null ? '–' : nf(n, n < 10 && g.dataset.u !== '%' ? 1 : 0) + ' ' + g.dataset.u;
 }
 const tl = (id, titulo, corpo, span) => `<figure class="tl ${span ? 's' + span : ''}" id="${id}"><figcaption>${titulo}</figcaption><div class="meio">${corpo}</div></figure>`;
@@ -422,7 +465,7 @@ function medir(id, x) {
       + tl('tTemp', 'Temperatura', gaugeG('gTemp', 'Temperatura da RB', 100, LIM.temp, '°C'))
       + tl('tUp', 'Ligada há', '<div class="big laranja" id="upV">–</div>')
       + tl('tPerda', 'Perda de pacotes', gaugeG('gPerda', 'Pacotes perdidos', 100, LIM.perda, '%'))
-      + `<figure class="tl s4" id="tVivo"><figcaption>Internet ${esc((vx.wan || vx.auto || '').toString())} · últimos 10 minutos</figcaption><div id="figVivo" class="largo"><div class="cab"><span></span><span class="leg"><span><i style="background:var(--s1)"></i>Download</span><span><i style="background:var(--s2)"></i>Upload</span></span></div><div class="fig"><svg role="img" aria-label="Internet ao vivo"></svg><div class="dica" hidden></div></div></div></figure>`
+      + `<figure class="tl s4" id="tVivo"><figcaption>Internet ${esc((vx.wan || vx.auto || '').toString())} · últimos 10 minutos</figcaption><div id="figVivo" class="largo"><div class="cab"><span></span><span class="leg"><span><i style="background:#00f0ff;box-shadow:0 0 6px #00f0ff"></i>Download</span><span><i style="background:#ff3df2;box-shadow:0 0 6px #ff3df2"></i>Upload</span></span></div><div class="fig"><svg role="img" aria-label="Internet ao vivo"></svg><div class="dica" hidden></div></div></div></figure>`
       + tl('tLat', 'Latência de rede', '<div class="big laranja" id="latV">–</div><div class="barras" id="latB"></div>', 2)
       + velocimetro('mDown', 'Download agora', ['#1f6fd6', '#3ea2ff']).replace('class="med gr"', 'class="med"').replace(/^<figure/, '<figure style="margin:0"').replace(/^/, '<figure class="tl s3"><figcaption>Velocidade de download</figcaption>') + '</figure>'
       + velocimetro('mUp', 'Upload agora', ['#d9541a', '#ff8b3d']).replace('class="med gr"', 'class="med"').replace(/^<figure/, '<figure style="margin:0"').replace(/^/, '<figure class="tl s3"><figcaption>Velocidade de upload</figcaption>') + '</figure>'
@@ -455,10 +498,43 @@ function frente(x) {
     ${fis.length ? `<div class="frente" role="img" aria-label="Frente da RB">${fis.map(p => `<div class="rj ${est(p)} ${/sfp/.test(p.nome) ? 'sfp' : ''}" data-fp="${esc(p.nome)}" title="${esc(p.nome)}: ${txt(p)}${p.ativa ? ' · entrando ' + vel(p.down) + ' · saindo ' + vel(p.up) : ''}"><span class="led"></span><span class="boca"></span><small>${esc(p.nome.replace(/^ether/, 'e').replace(/^sfp-?sfpplus/, 'sfp+'))}${p.nome === (x.wan || x.auto) ? '<br><b style="color:#7cc7ff">internet</b>' : ''}</small></div>`).join('')}</div>` : ''}
     ${out.length ? `<div class="chips">${out.map(p => `<span class="chip ${p.desligada ? '' : p.ativa ? 'on' : p.tunel ? 'cai' : ''}" data-fc="${esc(p.nome)}"><i></i>${p.tunel ? 'túnel ' : ''}${esc(p.nome)}</span>`).join('')}</div>` : ''}`;
 }
+/* ---------- ações na RB: o painel manda, a RB busca e faz ---------- */
+const SIT = { enviada: ['⏳', 'esperando a RB'], feita: ['✅', 'feito'], erro: ['⚠️', 'deu erro'], 'sem resposta': ['❌', 'sem resposta'] };
+function htmlAcoes(x, o) {
+  if (!o || !pode('tecnico')) return '';
+  const adm = pode('admin'), est = (x.cob || []).find(k => /Ações/.test(k.nome)), portas = x.portas.map(p => p.nome);
+  return `<section class="bloco" id="acoesRB"><div class="cab"><h2>Ações na RB</h2><span class="sub">${x.online ? 'a RB faz em até 15 segundos' : 'RB fora do ar: as ações esperam até 3 minutos'}</span></div>
+    ${o.conf.length ? `<div class="aviso" style="margin-top:10px">${o.conf.map(c => `<p style="margin:6px 0">🤖 A IA pediu: <b>${esc(c.nome)}${c.arg ? ' ' + esc(c.arg) : ''}</b> <span class="sub">(${esc(c.quem)}, ${hora(c.t)})</span></p>${adm ? `<div class="lin"><button class="b" data-conf="${c.cid}">Confirmar</button><button class="b2" data-canc="${c.cid}">Cancelar</button></div>` : '<p class="sub">Só o administrador confirma.</p>'}`).join('')}</div>` : ''}
+    <div class="acoes">${o.acoes.filter(a => a.seguro || adm).map(a => `<button class="b2 ${a.seguro ? '' : 'perigo'}" data-acao="${a.k}" data-arg="${a.arg}">${a.seguro ? '' : '⚠️ '}${esc(a.nome)}</button>`).join('')}</div>
+    <datalist id="dlPortas">${portas.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+    ${adm ? '' : '<p class="sub" style="margin-top:8px">Reiniciar, desligar porta e bloquear aparelho: só o administrador.</p>'}
+    ${o.lista.length ? `<h3 style="margin-top:16px">Últimas ações</h3>${o.lista.slice(0, 10).map(l => `<div class="acesso"><span class="ic">${(SIT[l.sit] || ['•'])[0]}</span><span><b>${esc(l.nome)}${l.arg ? ' ' + esc(l.arg) : ''}</b> <span class="sub">${dia(l.t)} ${hora(l.t)} · ${esc(l.quem)}</span></span><span>${esc(l.res || (SIT[l.sit] || ['', l.sit])[1])}</span></div>`).join('')}` : ''}</section>`;
+}
+async function fazerAcao(ac, tipoArg) {
+  const x = dados.rbs.find(k => k.id === aberta); let arg = '';
+  const nome = (document.querySelector(`[data-acao="${ac}"]`) || {}).textContent.replace('⚠️ ', '');
+  const perigo = /reiniciar|porta_|bloquear|desbloquear/.test(ac);
+  if (tipoArg || perigo) {
+    const campo = tipoArg === 'ip' ? `<label>IP<input name="arg" inputmode="decimal" placeholder="${ac === 'ping' ? '8.8.8.8' : '10.0.0.50'}" required></label>` : tipoArg === 'porta' ? `<label>Porta ou túnel<input name="arg" list="dlPortas" required></label>` : '';
+    const v = await perguntar(nome + ' · ' + x.nome, campo + (perigo ? `<p style="margin-top:10px"><b>Atenção:</b> ${ac === 'reiniciar' ? 'a RB fica fora 1 a 2 minutos e todo mundo da unidade perde a internet nesse tempo.' : ac === 'porta_off' ? 'tudo que está ligado nessa porta perde a rede.' : ac === 'bloquear' ? 'esse aparelho fica sem internet até você desbloquear.' : 'confira antes de confirmar.'}</p>` : ''), perigo ? 'Sim, fazer agora' : 'Mandar');
+    if (!v) return; arg = (v.arg || '').trim();
+  }
+  avisar('Mandei para a RB. Esperando a resposta…');
+  try { const r = await api('ordem', { id: aberta, acao: ac, arg, confirmo: perigo }); avisar((r.feito ? (r.ok ? '✅ ' : '⚠️ ') : '⏳ ') + r.nome + ': ' + r.res); }
+  catch (e) { avisar(limpaErro(e)); }
+  abrir(true);
+}
+async function confirmarIA(cid, sim) {
+  try { if (!sim) { await api('cancelarOrdem', { cid }); avisar('Cancelado. Nada foi feito na RB.'); }
+    else { avisar('Confirmado. Esperando a RB…'); const r = await api('confirmarOrdem', { cid }); avisar((r.feito ? (r.ok ? '✅ ' : '⚠️ ') : '⏳ ') + r.nome + ' na ' + r.rb + ': ' + r.res); } }
+  catch (e) { avisar(limpaErro(e)); }
+  abrir(true);
+}
+
 /* ---------- quem entrou na RB ---------- */
 function htmlAcessos(ev) {
   const l = ev.filter(e => /^(acesso|senha|config)$/.test(e.tipo)).slice(0, 15), I = { acesso: '👤', senha: '🔒', config: '⚙️' };
-  return `<section class="bloco"><h2>Quem entrou nesta RB</h2><p class="sub" style="margin-top:6px">Entradas pelo Winbox, SSH e web, senhas erradas e mudanças de configuração. Fica tudo registrado para auditoria.</p>
+  return `<section class="bloco"><div class="cab"><h2>Quem entrou nesta RB</h2>${pode('tecnico') ? `<button class="b2" data-ver-reg="${esc(aberta)}">Ver tudo que aconteceu</button>` : ''}</div><p class="sub" style="margin-top:6px">Entradas pelo Winbox, SSH e web, senhas erradas e mudanças de configuração. Fica tudo registrado para auditoria.</p>
     ${l.length ? l.map(e => `<div class="acesso ${e.tipo === 'senha' ? 'mau' : ''}"><span class="ic">${I[e.tipo]}</span><span><b>${e.tipo === 'acesso' ? esc(e.alvo || 'alguém') + ' entrou' : e.tipo === 'senha' ? 'Senha errada' : 'Configuração mudou'}</b> <span class="sub">${dia(e.t)} às ${hora(e.t)}</span></span><span class="sub">${esc(e.detalhe)}</span></div>`).join('')
     : '<p class="sub" style="margin-top:10px">Nenhuma entrada registrada ainda. Aparece depois de colar o código novo na RB.</p>'}</section>`;
 }
@@ -561,19 +637,12 @@ async function telaPainel() {
 }
 
 async function telaRB() {
-  const id = aberta, [r, h, bk, vels, evRB] = await Promise.all([resumo(), api('historico', { id, periodo }), api('backups', { id }), api('velocidades', { id }), api('eventos', { id, portas: true }).catch(() => [])]);
+  const id = aberta, [r, h, bk, vels, evRB, ords] = await Promise.all([resumo(), api('historico', { id, periodo }), api('backups', { id }), api('velocidades', { id }), api('eventos', { id, portas: true }).catch(() => []), api('ordens', { id }).catch(() => null)]);
   return () => {
     dados = r; bks = bk; histRB = h; const x = r.rbs.find(k => k.id === id); if (!x) { aberta = null; abrir(); return; }
     const L = x.link || {}, uso = usoHoje ? x.hoje : x.top;
     const ult = v => { for (let i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; };
-    const G = [
-      ['Internet', vel, [{ n: 'Download', c: 'var(--s1)', v: h.down }, { n: 'Upload', c: 'var(--s2)', v: h.up }], 0, 1],
-      ['Tempo de resposta (ping)', un(' ms'), [{ n: 'Ping', c: 'var(--s1)', v: h.lat }], 0, 0, LIM.lat],
-      ['Pacotes perdidos', un('%'), [{ n: 'Perda', c: 'var(--mau)', v: h.perda }], 100, 0, LIM.perda],
-      ['Processador e memória', un('%'), [{ n: 'CPU', c: 'var(--s1)', v: h.cpu }, { n: 'Memória', c: 'var(--s2)', v: h.mem }], 100, 0, LIM.cpu],
-      ['Aparelhos conectados', un(''), [{ n: 'Aparelhos', c: 'var(--s1)', v: h.ap }]]
-    ];
-    if (h.temp.some(v => v != null)) G.push(['Temperatura', un(' °C'), [{ n: 'Temperatura', c: '#ff7a45', v: h.temp }], 0, 0, LIM.temp]);
+    const G = montarG(x, h);
     const ps = x.portas.filter(p => portasTodas || p.ativa || p.tunel);
     const foco = document.activeElement && tela.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
     if (foco) return; // não apaga o que está sendo digitado
@@ -584,7 +653,7 @@ async function telaRB() {
       <div id="diag">${htmlDiag(x)}</div>
       ${htmlCob(x)}
       <section id="vivoBox" style="margin-top:22px"><div class="cab"><h2>Painel ao vivo</h2><p class="sub" id="seloRB"></p></div><div class="vivo" id="vivo" hidden></div><div class="noc" id="medBox"></div><div id="plano"></div></section>
-      <div class="graf">${G.map((g, i) => `<section class="${g[4] ? 'largo' : ''}"><div class="cab"><h3>${g[0]}</h3><span class="leg">${g[2].map(s => `<span>${g[2].length > 1 ? `<i style="background:${s.c}"></i>${s.n} ` : 'último: '}<b>${g[1](ult(s.v))}</b></span>`).join('')}</span></div><div class="fig" data-g="${i}"><svg role="img" aria-label="${g[0]}"></svg><div class="dica" hidden></div></div></section>`).join('')}</div>
+      ${htmlG(G)}
       <p class="sub">As faixas vermelhas nos gráficos são os momentos em que a RB ficou sem dar notícia.</p>
       <section class="bloco"><div class="cab"><h2>Portas e túneis</h2><button class="b2" data-a="portas">${portasTodas ? 'Mostrar só as ligadas' : 'Mostrar todas'}</button></div>
       ${frente(x)}
@@ -592,6 +661,7 @@ async function telaRB() {
       <p class="sub" style="margin-top:8px">Quedas do cabo: quantas vezes a porta desligou e ligou desde que a RB foi ligada. Número alto costuma ser cabo ou conector ruim.</p></section>
       <section class="bloco"><div class="cab"><h2>Aparelhos e vigiados</h2><button class="b2" data-a="aparelhos">Ver aparelhos e escolher vigiados</button></div>
       ${x.vig.length ? x.vig.map(v => `<div class="item"><span><b>${esc(v.nome)}</b> <span class="sub">${esc(v.ip)}</span></span>${v.fora ? `<span class="st fora">${ICO.mau}Parado</span>` : `<span class="st">${ICO.ok}Respondendo</span>`}</div>`).join('') : '<p class="sub" style="margin-top:8px">Nenhum equipamento vigiado nesta RB. Escolha o DVR, o alarme, o PABX ou as antenas para receber aviso quando pararem.</p>'}</section>
+      ${htmlAcoes(x, ords)}
       ${htmlAcessos(evRB)}
       ${htmlSaude(x)}
       ${htmlVel(x, vels)}
@@ -610,8 +680,53 @@ async function telaRB() {
       <h3 style="margin-top:20px">Link de internet</h3><div class="campos"><label>Velocidade contratada (Mb/s)<input id="lplano" type="number" inputmode="numeric" value="${esc(L.plano || '')}"></label><label>Operadora<input id="lop" maxlength="40" value="${esc(L.operadora || '')}"></label>
       <label>Valor por mês (R$)<input id="lvalor" maxlength="20" inputmode="decimal" value="${esc(L.valor || '')}"></label><label>Dia do vencimento<input id="lvence" type="number" inputmode="numeric" value="${esc(L.vence || '')}"></label><label>Telefone do suporte<input id="lsup" maxlength="40" inputmode="tel" value="${esc(L.suporte || '')}"></label></div>
       <label class="chk"><input type="checkbox" id="matriz" ${r.matriz === id ? 'checked' : ''}>Esta é a matriz (fica no centro do mapa)</label><div class="lin"><button class="b" data-a="salvar">Salvar</button><button class="b2" data-a="remover">Remover esta RB do painel</button></div></section>`}`;
-    G.forEach((g, i) => grafico(tela.querySelector(`[data-g="${i}"]`), h, g[2], g[1], g[3], false, g[5]));
+    desenharG(G, h);
     pintarVivo();
+  };
+}
+
+/* ---------- gráficos de histórico (usados na RB e no Dashboard) ---------- */
+const ultV = v => { for (let i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; };
+function montarG(x, h) {
+  const G = [
+    ['Interface ' + (x.wan || x.auto || 'da internet') + ' · tráfego', vel, [{ n: 'Download', c: GF.verde, v: h.down }, { n: 'Upload', c: GF.amarelo, v: h.up }], 0, 1],
+    ['Latência de rede (ping)', un(' ms'), [{ n: 'Ping', c: GF.laranja, v: h.lat }], 0, 0, LIM.lat],
+    ['Perda de pacotes', un('%'), [{ n: 'Perda', c: GF.vermelho, v: h.perda }], 100, 0, LIM.perda],
+    ['Uso de CPU e memória', un('%'), [{ n: 'CPU', c: GF.azul, v: h.cpu }, { n: 'Memória', c: GF.roxo, v: h.mem }], 100, 0, LIM.cpu],
+    ['Aparelhos conectados', un(''), [{ n: 'Aparelhos', c: GF.verde, v: h.ap }]]
+  ];
+  if (h.temp.some(v => v != null)) G.push(['Temperatura da RouterBoard', un(' °C'), [{ n: 'Temperatura', c: GF.laranja, v: h.temp }], 0, 0, LIM.temp]);
+  return G;
+}
+function htmlG(G) {
+  const est = v => { const l = v.filter(k => k != null); return l.length ? [ultV(v), Math.max(...l), l.reduce((a, b) => a + b, 0)/l.length] : [null, null, null]; };
+  return `<div class="graf">${G.map((g, i) => `<section class="gp ${g[4] ? 'largo' : ''}"><h3>${esc(g[0])}</h3><div class="fig" data-g="${i}"><svg role="img" aria-label="${esc(g[0])}"></svg><div class="dica" hidden></div></div>
+    <table class="lgt"><tr><th></th><th>Atual</th><th>Máx</th><th>Média</th></tr>${g[2].map(s => { const e = est(s.v); return `<tr><td><i style="background:${s.c}"></i>${s.n}</td>${e.map(v => `<td>${g[1](v)}</td>`).join('')}</tr>`; }).join('')}</table></section>`).join('')}</div>`;
+}
+const desenharG = (G, h) => G.forEach((g, i) => grafico(tela.querySelector(`[data-g="${i}"]`), h, g[2], g[1], g[3], false, g[5]));
+
+/* ---------- DASHBOARD: tela inicial no estilo Grafana ---------- */
+let dashId = null;
+async function telaDash() {
+  const r = await resumo();
+  if (!r.rbs.length) return () => { dados = r; tela.innerHTML = '<h1>Dashboard</h1><div class="vazio"><p>Nenhuma RB ainda. Pegue o código e cole no terminal da primeira RB.</p><button class="b" data-ir="codigo" style="margin-top:14px">Pegar o código</button></div>'; };
+  const id = r.rbs.some(x => x.id === dashId) ? dashId : r.rbs.some(x => x.id === r.matriz) ? r.matriz : r.rbs[0].id; dashId = id;
+  const h = await api('historico', { id, periodo });
+  return () => {
+    const foco = document.activeElement && tela.contains(document.activeElement) && document.activeElement.tagName === 'SELECT'; if (foco) return;
+    dados = r; histRB = h; aberta = id; const x = r.rbs.find(k => k.id === id), G = montarG(x, h);
+    const fora = r.rbs.filter(k => !k.online).length;
+    tela.innerHTML = `<div class="gbar"><span class="gpath"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Geral / <b>${esc(r.empresa || 'Monitor das RBs')}</b></span>
+      <label class="gsel">RB<select id="dashRb">${r.rbs.map(k => `<option value="${esc(k.id)}" ${k.id === id ? 'selected' : ''}>${k.online ? '🟢' : '🔴'} ${esc(k.nome)}</option>`).join('')}</select></label>
+      <div class="seg" role="group" aria-label="Período">${[['24h', 'Últimas 24 h'], ['7d', '7 dias'], ['30d', '30 dias']].map(p => `<button data-p="${p[0]}" aria-pressed="${p[0] === periodo}">${p[1]}</button>`).join('')}</div>
+      <span class="sub gsel2" id="seloRB"></span><button class="b2 mini" data-rb="${esc(id)}">Abrir detalhes da RB</button></div>
+      <div class="noc" style="margin-top:8px">${r.rbs.map(k => `<button class="tl todas ${k.id === id ? 'sel' : ''}" data-dash="${esc(k.id)}"><span class="cap">Disponibilidade</span><span class="meio"><span class="nmrb">${esc(k.nome)}</span><span class="porta-st ${k.online ? 'verde' : 'verm'}">${k.online ? 'UP' : 'DOWN'}</span><small>${k.online ? (k.disp != null ? nf(k.disp, 2) + '% em 30 dias' : 'no ar') : 'fora há ' + dur((r.agora - k.ultimo)/6e4)}</small></span></button>`).join('')}</div>
+      <h2 class="dtit">${esc(x.nome)} <span id="estRB">${estado(x)}</span></h2>
+      <section id="vivoBox" class="dashbox"><div class="vivo" id="vivo" hidden></div><div class="noc" id="medBox"></div><div id="plano"></div></section>
+      ${htmlG(G)}
+      <p class="sub">${r.rbs.length} RBs monitoradas · ${fora ? fora + ' fora do ar' : 'todas no ar'} · atualiza sozinho a cada 10 segundos.</p>`;
+    $('#dashRb').onchange = e => { dashId = e.target.value; abrir(); };
+    desenharG(G, h); pintarVivo();
   };
 }
 
@@ -658,6 +773,28 @@ async function telaBusca() {
   };
 }
 
+/* ---------- registro completo: tudo que as RBs anotam no log ---------- */
+const CATS = [['', 'Tudo', 'var(--ink)'], ['acesso', 'Acessos', '#4d8bff'], ['falha', 'Falhas', '#ff3b5c'], ['aviso', 'Avisos', '#ffb020'], ['interface', 'Portas', '#00f0ff'], ['dhcp', 'DHCP', '#2bff9a'], ['vpn', 'VPN e túneis', '#b36bff'], ['firewall', 'Firewall', '#ff7a45'], ['sistema', 'Sistema', '#8d9ab0']];
+const filtroReg = { id: '', cat: '', q: '', dias: 1 };
+async function telaRegistro() {
+  if (!dados) dados = await resumo();
+  const f = filtroReg, r = await api('registro', { id: f.id, cat: f.cat, q: f.q, dias: f.dias });
+  return () => {
+    const cor = Object.fromEntries(CATS.map(c => [c[0], c[2]])), nomeC = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
+    tela.innerHTML = `<div class="col" style="max-width:none"><h1>Registro completo</h1><p class="sub" style="margin-top:6px">Tudo que as RBs anotam: quem entrou, senha errada, falhas, portas que caíram e voltaram, DHCP, VPN, firewall e sistema. Chega a cada minuto e fica guardado por 30 dias.</p>
+      <div class="lin" style="margin-top:14px;align-items:end"><label style="margin:0">RB<select id="regRb"><option value="">Todas as RBs</option>${dados.rbs.map(k => `<option value="${esc(k.id)}" ${k.id === f.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
+      <label style="margin:0">Período<select id="regDias">${[[1, 'Últimas 24 horas'], [7, 'Últimos 7 dias'], [30, 'Últimos 30 dias']].map(d => `<option value="${d[0]}" ${d[0] === f.dias ? 'selected' : ''}>${d[1]}</option>`).join('')}</select></label>
+      <form id="regF" class="lin" style="flex:1 1 240px;margin:0"><input id="regQ" type="search" placeholder="Procurar: admin, ether5, 10.0.0.50…" value="${esc(f.q)}" style="flex:1"><button class="b">Procurar</button></form></div>
+      <div class="chips" style="margin-top:14px">${CATS.map(c => `<button class="chip ${c[0] === f.cat ? 'on' : ''}" data-cat="${c[0]}" style="min-height:36px;${c[0] === f.cat ? 'border-color:' + c[2] : ''}"><i style="background:${c[2]}"></i>${c[1]} <b>${nf(c[0] ? r.cont[c[0]] || 0 : r.total)}</b></button>`).join('')}</div>
+      <div class="lin" style="margin-top:10px"><button class="b2 mini" data-a="regCsv">Baixar planilha (CSV)</button><span class="sub">${r.linhas.length < r.total && !f.cat ? 'Mostrando as ' + r.linhas.length + ' mais novas.' : ''}</span></div>
+      ${r.linhas.length ? `<div class="scroll" style="margin-top:8px"><table class="pilha reg"><thead><tr><th>Quando</th><th>RB</th><th>Tipo</th><th>O que aconteceu</th></tr></thead><tbody>${r.linhas.map(l => `<tr><td style="white-space:nowrap">${dia(l.t)} ${new Date(l.t).toLocaleTimeString('pt-BR')}</td><td data-l="RB">${esc(l.rb)}</td><td data-l="Tipo"><span class="chip" style="min-height:0;padding:2px 8px"><i style="background:${cor[l.cat] || '#888'}"></i>${nomeC[l.cat] || esc(l.cat)}</span></td><td data-l="O que aconteceu">${esc(l.msg)}<br><span class="sub">${esc(l.top)}</span></td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="vazio" style="margin-top:14px">Nada registrado com esse filtro. O registro começa a chegar depois de colar o código novo nas RBs.</p>'}</div>`;
+    telaRegistro.ult = r.linhas;
+    $('#regRb').onchange = e => { f.id = e.target.value; abrir(); }; $('#regDias').onchange = e => { f.dias = Number(e.target.value); abrir(); };
+    $('#regF').onsubmit = e => { e.preventDefault(); f.q = $('#regQ').value.trim(); abrir(); };
+  };
+}
+
 /* ---------- assistente de IA ---------- */
 let conversaIA = [];
 async function telaIA() {
@@ -670,11 +807,11 @@ async function telaIA() {
       <form id="fia" class="lin" style="margin-top:14px"><input id="qia" placeholder="Escreva a pergunta…" aria-label="Pergunta" autocomplete="off" style="flex:1 1 220px" value="${esc(telaIA.q || '')}"><button class="b">Perguntar</button></form>
       ${conversaIA.length ? '<button class="b2 mini" data-a="limparIA" style="margin-top:10px">Começar conversa nova</button>' : ''}</div>`;
     telaIA.q = '';
-    const pintar = () => { $('#chat').innerHTML = conversaIA.map(m => `<div class="msg ${m.ia ? 'ia' : 'eu'}">${m.ia ? '<b>🤖 </b>' + esc(m.t).replace(/\x60([^\x60\n]+)\x60/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>') : esc(m.t)}</div>`).join(''); };
+    const pintar = () => { $('#chat').innerHTML = conversaIA.map(m => `<div class="msg ${m.ia ? 'ia' : 'eu'}">${m.ia ? '<b>🤖 </b>' + esc(m.t).replace(/\x60([^\x60\n]+)\x60/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>') + (m.conf || []).map(c => `<div class="lin" style="margin-top:10px"><span>⚠️ ${esc(c.texto)}</span>${pode('admin') ? `<button class="b mini" data-conf="${c.cid}">Confirmar</button><button class="b2 mini" data-canc="${c.cid}">Cancelar</button>` : '<span class="sub">(só o administrador confirma)</span>'}</div>`).join('') : esc(m.t)}</div>`).join(''); };
     telaIA.perguntar = async q => {
       q = String(q || '').trim(); if (!q) return; const hist = conversaIA.slice(-6);
       conversaIA.push({ t: q }); pintar(); $('#chat').insertAdjacentHTML('beforeend', '<p class="sub" id="pensando" role="status">Pensando…</p>'); $('#qia').value = '';
-      try { const r = await api('perguntarIA', { pergunta: q, historico: hist }); conversaIA.push({ t: r.resposta, ia: 1 }); }
+      try { const r = await api('perguntarIA', { pergunta: q, historico: hist }); conversaIA.push({ t: r.resposta, ia: 1, conf: r.confirmar || [] }); }
       catch (x) { conversaIA.push({ t: limpaErro(x), ia: 1 }); }
       if (aba === 'ia') { pintar(); const u = $('#chat').lastElementChild; if (u) u.scrollIntoView({ block: 'nearest' }); }
     };
@@ -821,7 +958,7 @@ async function telaConfig() {
       <div class="lin"><button class="b2" data-a="maisWhats">Adicionar número</button></div></section>
     <section class="bloco form"><h2>Segurança</h2>${ck('doisFatores', k.doisFatores, 'Pedir um código por e-mail quando um administrador entrar')}<p class="sub">O código vai para o e-mail do usuário. Para o admin, vai para o primeiro e-mail dos avisos. Teste antes de sair: abra o painel em outra aba e entre de novo.</p></section>
     <section class="bloco form"><h2>Avisos por e-mail</h2>${ck('emailAtivo', k.emailAtivo, 'Mandar os avisos por e-mail')}<label>E-mails, separados por vírgula<input id="emails" value="${esc(k.emails)}" placeholder="${esc(c.email)}"></label></section>
-    <section class="bloco form"><h2>Outros avisos</h2>${ck('avisarNovo', k.avisarNovo, 'Avisar quando aparecer aparelho novo na rede')}${ck('avisarLogin', k.avisarLogin, 'Avisar cada vez que alguém entrar numa RB')}${ck('resumoAtivo', k.resumoAtivo, 'Mandar o resumo da rede todo dia às 8h')}<p class="sub">Senha errada várias vezes, mudança de configuração e atualização do RouterOS sempre aparecem no painel.</p></section>
+    <section class="bloco form"><h2>Outros avisos</h2>${ck('avisarNovo', k.avisarNovo, 'Avisar quando aparecer aparelho novo na rede')}${ck('avisarLogin', k.avisarLogin, 'Avisar cada vez que alguém entrar numa RB')}${ck('resumoAtivo', k.resumoAtivo, 'Mandar o resumo da rede todo dia às 8h')}${ck('iaAuto', k.iaAuto !== false, 'Conserto automático: se um túnel cair e não voltar em 2 minutos, o sistema religa sozinho e avisa')}${ck('semanalAtivo', k.semanalAtivo !== false, 'Toda segunda às 8h, a IA manda o relatório da semana (precisa do assistente ligado)')}<p class="sub">Senha errada várias vezes, mudança de configuração e atualização do RouterOS sempre aparecem no painel.</p></section>
     <section class="bloco form"><h2>Meta de tempo no ar</h2><label>Meta de cada unidade (%)<input id="meta" inputmode="decimal" value="${String(k.meta).replace('.', ',')}"></label><p class="sub">Exemplo: 99,5% no mês deixa cerca de 3 horas e meia fora do ar. O painel e o relatório mostram quem cumpriu.</p></section>
     <section class="bloco form"><h2>Avisar quando passar de</h2><div class="campos" style="margin:0"><label>Processador (%)<input id="lcpu" type="number" inputmode="numeric" value="${L.cpu}"></label><label>Temperatura (°C)<input id="ltemp" type="number" inputmode="numeric" value="${L.temp}"></label><label>Ping (ms)<input id="llat" type="number" inputmode="numeric" value="${L.lat}"></label><label>Pacotes perdidos (%)<input id="lperda" type="number" inputmode="numeric" value="${L.perda}"></label></div><p class="sub">O aviso sai depois de uns 15 minutos acima do limite. Coloque 0 para desligar.</p></section>
     <section class="bloco form"><h2>Backup das RBs</h2><p class="sub">Gmail que as RBs usam para mandar o backup. Salvando aqui, o código de Adicionar RB já sai com ele, para colar em todas as RBs.</p>
@@ -834,7 +971,7 @@ async function telaConfig() {
   };
 }
 const PAPEL = { ver: 'só olha', tecnico: 'olha e anota chamados', admin: 'faz tudo' };
-const lerForm = () => ({ velAtivo: $('#velAtivo').checked, gerUrl: $('#gerUrl').value, gerChave: $('#gerChave').value, doisFatores: $('#doisFatores').checked, whats: [...document.querySelectorAll('.wz')].map(z => ({ fone: z.querySelector('.wf').value, chave: z.querySelector('.wk').value })).filter(w => w.fone.trim() || w.chave.trim()), meta: $('#meta').value, emailAtivo: $('#emailAtivo').checked, avisarNovo: $('#avisarNovo').checked, avisarLogin: $('#avisarLogin').checked, resumoAtivo: $('#resumoAtivo').checked, relatorioAtivo: $('#relatorioAtivo').checked, emails: $('#emails').value, empresa: $('#empresa').value, emailsRelatorio: $('#emailsRelatorio').value, limites: { cpu: $('#lcpu').value, temp: $('#ltemp').value, lat: $('#llat').value, perda: $('#lperda').value } });
+const lerForm = () => ({ velAtivo: $('#velAtivo').checked, gerUrl: $('#gerUrl').value, gerChave: $('#gerChave').value, doisFatores: $('#doisFatores').checked, whats: [...document.querySelectorAll('.wz')].map(z => ({ fone: z.querySelector('.wf').value, chave: z.querySelector('.wk').value })).filter(w => w.fone.trim() || w.chave.trim()), meta: $('#meta').value, emailAtivo: $('#emailAtivo').checked, avisarNovo: $('#avisarNovo').checked, avisarLogin: $('#avisarLogin').checked, resumoAtivo: $('#resumoAtivo').checked, iaAuto: $('#iaAuto').checked, semanalAtivo: $('#semanalAtivo').checked, relatorioAtivo: $('#relatorioAtivo').checked, emails: $('#emails').value, empresa: $('#empresa').value, emailsRelatorio: $('#emailsRelatorio').value, limites: { cpu: $('#lcpu').value, temp: $('#ltemp').value, lat: $('#llat').value, perda: $('#lperda').value } });
 async function reduzirLogo(f) {
   const u = URL.createObjectURL(f), i = new Image(); await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no(new Error('Não consegui abrir essa imagem.')); i.src = u; });
   const c = document.createElement('canvas'); let esc = Math.min(1, 420/i.width, 160/i.height), s;
@@ -854,6 +991,9 @@ const acoesExtra = {
     if (v && v.tema) { usarTema(v.tema); try { localStorage.setItem('monitor-tema', v.tema); } catch (x) {} if (aba === 'mapa' || aberta) abrir(true); }
   },
   verDisp() { verDisp = !verDisp; abrir(); },
+  regCsv() { const l = telaRegistro.ult || [], q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const csv = '\ufeffQuando;RB;Tipo;Tópicos;Mensagem\n' + l.map(x => [new Date(x.t).toLocaleString('pt-BR'), x.rb, x.cat, x.top, x.msg].map(q).join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'registro-rbs.csv'; document.body.append(a); a.click(); a.remove(); },
   limparIA() { conversaIA = []; abrir(); },
   async salvarIA() { const r = await api('salvarIA', { chave: $('#chia').value }); avisar(r.ok ? 'Assistente de IA ligado. Teste na tela Assistente IA.' : 'Assistente de IA desligado.'); abrir(true); },
   async testarGer() { await api('salvarConfig', lerForm()); const r = await api('testarGer'); avisar(r.ok ? 'Ordem de teste enviada ao GER·CONTROL.' : 'O GER·CONTROL não respondeu. Confira o link.'); },
@@ -911,7 +1051,7 @@ async function telaCodigo() {
     <ol><li>Use um Gmail só para as RBs. Nele, ligue a verificação em duas etapas e crie uma <b>senha de app</b> (procure "senhas de app" na conta Google).</li><li>Preencha aqui. Os dados não saem do seu aparelho: servem só para montar o código.</li></ol>
     <div class="campos"><label>Gmail das RBs<input id="smtpE" type="email" autocomplete="off"></label><label>Senha de app<input id="smtpS" type="password" autocomplete="off"></label></div>
     <button class="b2" data-a="gerarSmtp" style="margin-top:12px">Montar o código do e-mail</button><textarea class="cod" id="codSmtp" style="height:110px" readonly hidden aria-label="Código do e-mail"></textarea><button class="b" data-a="copiar" data-alvo="codSmtp" id="copSmtp" hidden>Copiar código</button>
-    <h2 class="bloco">Para tirar o código de uma RB</h2><textarea class="cod" style="height:180px" readonly aria-label="Código para remover">/system scheduler remove [find name="monitor-rb"]\n/system script remove [find name="monitor-rb"]\n/system scheduler remove [find name="monitor-vivo"]\n/system script remove [find name="monitor-vivo"]\n/system scheduler remove [find name="monitor-backup"]\n/system script remove [find name="monitor-backup"]\n/ip firewall address-list remove [find list="monitor-vigiar"]</textarea>
+    <h2 class="bloco">Para tirar o código de uma RB</h2><textarea class="cod" style="height:180px" readonly aria-label="Código para remover">/system scheduler remove [find name="monitor-rb"]\n/system script remove [find name="monitor-rb"]\n/system scheduler remove [find name="monitor-vivo"]\n/system script remove [find name="monitor-vivo"]\n/system scheduler remove [find name="monitor-log"]\n/system script remove [find name="monitor-log"]\n/system scheduler remove [find name="monitor-backup"]\n/system script remove [find name="monitor-backup"]\n/ip firewall address-list remove [find list="monitor-vigiar"]</textarea>
     <p class="sub">Túnel GRE sem <b>keepalive</b> aparece sempre como ligado, mesmo caído. Ligue o keepalive no túnel para o aviso funcionar.</p></div>`; };
 }
 
@@ -939,6 +1079,12 @@ document.addEventListener('click', async e => {
   if (d.delu) { if (await perguntar('Remover ' + d.delu + '?', '<p>A pessoa perde o acesso na hora.</p>', 'Remover')) try { await api('removerUsuario', { login: d.delu }); abrir(true); } catch (x) { erroCurto(x); } return; }
   if (d.t || d.ir) return ir(d.t || d.ir);
   if (d.rb) { aba = 'painel'; sub = null; aberta = d.rb; abrir().then(puxar); scrollTo(0, 0); return; }
+  if (d.acao) return fazerAcao(d.acao, d.arg);
+  if (d.conf) return confirmarIA(Number(d.conf), true);
+  if (d.canc) return confirmarIA(Number(d.canc), false);
+  if (d.cat !== undefined && aba === 'registro') { filtroReg.cat = d.cat; return abrir(); }
+  if (d.verReg) { filtroReg.id = d.verReg; filtroReg.cat = ''; filtroReg.q = ''; return ir('registro'); }
+  if (d.dash) { dashId = d.dash; return abrir().then(puxar); }
   if (d.p) { periodo = d.p; return abrir(true); }
   if (d.a === 'voltar') return ir('painel');
   if (d.a === 'recarregar') return abrir();
@@ -972,7 +1118,7 @@ $('#login').addEventListener('submit', async e => {
 });
 function iniciar() { $('#login').hidden = true; $('#app').hidden = false; abrir().then(puxar); }
 setInterval(puxar, 5000);
-setInterval(() => { if (sessao && ((aba === 'painel' && !sub) || (aba === 'mapa' && !mapaCidade) || aba === 'tv' || (aba === 'quedas' && !verCh)) && !puxando && !document.hidden && !$('#dlg').open) abrir(true); }, 60000);
+setInterval(() => { if (sessao && ((aba === 'painel' && !sub) || aba === 'dash' || (aba === 'mapa' && !mapaCidade) || aba === 'tv' || (aba === 'quedas' && !verCh)) && !puxando && !document.hidden && !$('#dlg').open) abrir(true); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) puxar(); });
 sessao ? iniciar() : pedirLogin();
 }

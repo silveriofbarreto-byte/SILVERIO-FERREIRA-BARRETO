@@ -9,7 +9,7 @@
  */
 const SENHA_PAINEL = 'troque-esta-senha';
 // No painel, entre com o usuário admin e essa senha.
-const VERSAO_CODIGO_RB = 9; // sobe sempre que o código colado na RB muda
+const VERSAO_CODIGO_RB = 11; // sobe sempre que o código colado na RB muda
 const MINUTOS_SEM_CONTATO = 12; // limite para RB com o código antigo (sem o sinal de vida)
 const MINUTOS_SEM_SINAL = 2;    // a RB dá sinal de vida a cada 10 segundos; passou disso, está fora
 const ENDERECO_APP = '';        // deixe vazio; só preencha (link que termina em /exec) se o painel pedir
@@ -26,6 +26,8 @@ const CAB_EV = ['quando', 'id', 'tipo', 'alvo', 'detalhe', 'duração (min)'];
 const CAB_AP = ['mac', 'ip', 'nome na RB', 'rede', 'primeira vez', 'última vez', 'apelido'];
 const CAB_CH = ['número', 'aberto em', 'rb', 'evento', 'operadora', 'protocolo', 'situação', 'resolvido em', 'anotações', 'quem'];
 const CAB_BK = ['quando', 'id', 'arquivo rsc', 'arquivo backup', 'o que mudou', 'tamanho'];
+const CAB_LOG = ['quando', 'id', 'categoria', 'tópicos', 'mensagem'];
+const DIAS_REGISTRO = 30;     // quantos dias o registro completo do log fica guardado
 const CAB_H = ['quando', 'cpu', 'memória', 'temperatura', 'ping ms', 'perda %', 'download bps', 'upload bps', 'aparelhos'];
 
 /* ===================== INSTALAÇÃO ===================== */
@@ -90,7 +92,9 @@ function config_() {
 function doGet() {
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Monitor das RBs')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .addMetaTag('mobile-web-app-capable', 'yes')
+    .addMetaTag('apple-mobile-web-app-capable', 'yes');
 }
 
 const NIVEL = { ver: 1, tecnico: 2, admin: 3 };
@@ -221,7 +225,7 @@ function api(sessao, acao, dados) {
     chamados: [chamados_, 1], pdf: [pdf_, 1], salvarChamado: [salvarChamado_, 2], nomearAparelho: [nomearAparelho_, 2],
     ajustar: [ajustar_, 3], remover: [remover_, 3], codigo: [codigoRB_, 3], config: [lerConfig_, 3], salvarConfig: [salvarConfig_, 3],
     salvarTelegram: [salvarTelegram_, 3], conversas: [conversas_, 3], testar: [testar_, 3], salvarUsuario: [salvarUsuario_, 3],
-    removerUsuario: [removerUsuario_, 3], buscar: [buscar_, 1], backups: [backups_, 1], baixarBackup: [baixarBackup_, 3], ligarComandos: [ligarComandos_, 3], salvarSmtp: [salvarSmtp_, 3], salvarCmdBot: [salvarCmdBot_, 3], conversasCmd: [conversasCmd_, 3], testarGer: [testarGer_, 3], perguntarIA: [perguntarIA_, 1], salvarIA: [salvarIA_, 3], velocidades: [velocidades_, 1], salvarLogo: [salvarLogo_, 3], enviarRelatorio: [enviarRelatorio_, 3]
+    removerUsuario: [removerUsuario_, 3], buscar: [buscar_, 1], backups: [backups_, 1], baixarBackup: [baixarBackup_, 3], ligarComandos: [ligarComandos_, 3], salvarSmtp: [salvarSmtp_, 3], salvarCmdBot: [salvarCmdBot_, 3], conversasCmd: [conversasCmd_, 3], testarGer: [testarGer_, 3], perguntarIA: [perguntarIA_, 1], registro: [registro_, 2], ordem: [ordem_, 2], ordens: [ordens_, 1], confirmarOrdem: [confirmarOrdem_, 3], cancelarOrdem: [cancelarOrdem_, 2], salvarIA: [salvarIA_, 3], velocidades: [velocidades_, 1], salvarLogo: [salvarLogo_, 3], enviarRelatorio: [enviarRelatorio_, 3]
   };
   if (!Object.prototype.hasOwnProperty.call(acoes, acao)) throw new Error('Ação desconhecida.');
   if ((NIVEL[eu.papel] || 0) < acoes[acao][1]) throw new Error('Seu usuário não tem permissão para isso.');
@@ -244,7 +248,9 @@ function doPost(e) {
   if (d.tipo === 'vivo') { sinalDeVida_(c, id, d, agora); return texto_('ok'); }
   const avisos = [];
   comTrava_(() => {
-    if (d.tipo === 'ap') registrarAparelhos_(planilha_(), id, d, agora, avisos);
+    if (d.tipo === 'ordem') registrarOrdem_(planilha_(), c, id, d, agora, avisos);
+    else if (d.tipo === 'log') registrarTudo_(planilha_(), c, id, d, agora);
+    else if (d.tipo === 'ap') registrarAparelhos_(planilha_(), id, d, agora, avisos);
     else if (d.tipo === 'vel') registrarVelocidade_(planilha_(), id, d, agora, avisos);
     else registrar_(planilha_(), d, agora, avisos);
   });
@@ -301,10 +307,10 @@ function compararPorta_(abaEv, id, titulo, a, p, agora, avisos) {
   const tipo = TUNEL.test(p.tipo) ? 'tunel' : 'porta';
   if (!p.ativa) {
     novoEvento_(abaEv, agora, id, tipo, p.nome, p.desligada ? 'Desativada na configuração' : 'Caiu', '');
-    if (tipo === 'tunel') avisos.push([titulo + ': túnel ' + p.nome + ' CAIU', 'O túnel parou de responder.', 'mau']);
+    if (tipo === 'tunel') { avisos.push([titulo + ': túnel ' + p.nome + ' CAIU', 'O túnel parou de responder.' + (config_().iaAuto !== false && prop_('TGCMD') ? ' Se não voltar em 2 minutos, o sistema religa sozinho.' : ''), 'mau']); if (!p.desligada) consertoPendente_(id, p.nome, agora, true); }
   } else {
     fecharEvento_(abaEv, id, tipo, p.nome, agora, '');
-    if (tipo === 'tunel') avisos.push([titulo + ': túnel ' + p.nome + ' VOLTOU', 'O túnel está funcionando de novo.', 'bom']);
+    if (tipo === 'tunel') { avisos.push([titulo + ': túnel ' + p.nome + ' VOLTOU', 'O túnel está funcionando de novo.', 'bom']); consertoPendente_(id, p.nome, agora, false); }
   }
 }
 
@@ -355,6 +361,9 @@ function interpretar_(corpo) {
     } else if (l.indexOf('e|') === 0) {
       const x = l.split('|'), t = String(x[1] || '').trim(), msg = x.slice(3).join('|').trim();
       if (msg) d.erros.push({ k: t.slice(-8) + hs_(msg), top: String(x[2] || '').replace(/;/g, ','), msg: msg });
+    } else if (l.indexOf('L|') === 0) {
+      const x = l.split('|'), msg = x.slice(3).join('|').trim();
+      if (msg) (d.tudo || (d.tudo = [])).push({ t: String(x[1] || '').trim(), top: String(x[2] || '').replace(/;/g, ',').trim(), msg: msg });
     } else if (l.indexOf('k|') === 0) {
       const x = l.split('|'); d.kal.push({ nome: (x[1] || '').trim(), k: (x[2] || '').trim() });
     } else if (l.indexOf('g|') === 0) {
@@ -481,7 +490,7 @@ function registrar_(ss, d, agora, avisos) {
     lat: env > 0 ? ms_(d.lat) : '', perda: isNaN(env) ? '' : Math.max(0, 100 - env * 10),
     ap: num(d.arp), dhcp: num(d.dhcp), down: wan.down == null ? '' : wan.down, sobe: wan.up == null ? '' : wan.up,
     portas: d.portas, vig: vig, lim: {}, ips: ant.ips || {}, conf: ant.conf || {}, apDesde: ant.apDesde || 0, apN: ant.apN,
-    cv: Number(d.cv) || ant.cv || 0, temCmd: d.cmd === undefined ? ant.temCmd : d.cmd === '1', temVel: d.vel === undefined ? ant.temVel : d.vel === '1', temBk: d.bk === undefined ? ant.temBk : d.bk === '1',
+    cv: Number(d.cv) || ant.cv || 0, temCmd: d.cmd === undefined ? ant.temCmd : d.cmd === '1', temOrd: d.ord === undefined ? ant.temOrd : d.ord === '1', temVel: d.vel === undefined ? ant.temVel : d.vel === '1', temBk: d.bk === undefined ? ant.temBk : d.bk === '1',
     kal: d.kal.length ? d.kal : (d.cv ? [] : ant.kal || []), logEk: ant.logEk, apT: ant.apT,
     logk: ant.logk, ultAcesso: ant.ultAcesso, uso: ant.uso, usoT: ant.usoT, hoje: ant.hoje, top: ant.top, base: ant.base, anom: ant.anom || {}, saude: ant.saude, al: ant.al || {}
   };
@@ -620,6 +629,7 @@ function contato_(r, sinal, agora) {
 
 /** Roda a cada minuto. Se todas deram sinal, termina sem nem abrir a planilha. */
 function verificarQuedas() {
+  try { rodarConsertos_(); limparFila_(); } catch (x) { console.error('Ordens: ' + x.message); }
   const paraGer = [];
   const c = CacheService.getScriptCache(), m = mapa_(c), agora = Date.now();
   if (m) {
@@ -741,7 +751,7 @@ function salvarConfig_(p) {
     if ('empresa' in p) c.empresa = String(p.empresa).trim().slice(0, 80);
     if ('emails' in p) c.emails = emails_(p.emails);
     if ('emailsRelatorio' in p) c.emailsRelatorio = emails_(p.emailsRelatorio);
-    ['emailAtivo', 'relatorioAtivo', 'avisarNovo', 'avisarLogin', 'resumoAtivo', 'doisFatores'].forEach(k => { if (k in p) c[k] = !!p[k]; });
+    ['emailAtivo', 'relatorioAtivo', 'avisarNovo', 'avisarLogin', 'resumoAtivo', 'doisFatores', 'iaAuto', 'semanalAtivo'].forEach(k => { if (k in p) c[k] = !!p[k]; });
     if ('matriz' in p) c.matriz = String(p.matriz);
     if (Array.isArray(p.cmdChats)) c.cmdChats = p.cmdChats.slice(0, 8).map(x => ({ id: String(x.id).replace(/[^-0-9]/g, ''), nome: String(x.nome).slice(0, 60) })).filter(x => x.id);
     if ('velAtivo' in p) c.velAtivo = !!p.velAtivo;
@@ -910,6 +920,9 @@ function limparAntigos() {
   atualizarVersoes_();
   comTrava_(() => {
     const ss = planilha_(), corte = Date.now() - DIAS_HISTORICO * 1440 * MIN;
+    const lg = ss.getSheetByName('Log');
+    if (lg && lg.getLastRow() > 2) { const n = lg.getLastRow() - 1, t = lg.getRange(2, 1, Math.min(n, 60000), 1).getValues(), c2 = Date.now() - DIAS_REGISTRO * 1440 * MIN;
+      let k = 0; while (k < t.length && t[k][0] < c2) k++; if (n - k > 150000) k = n - 150000; if (k) lg.deleteRows(2, k); }
     ss.getSheets().forEach(a => {
       const n = a.getLastRow() - 1;
       if (a.getName().indexOf('A_') === 0 && n > 0) { // tira aparelho sem apelido que sumiu há 60 dias
@@ -1072,6 +1085,64 @@ function registrarErrosLog_(abaEv, id, titulo, est, linhas, agora, avisos) {
   if (graves.length) avisos.push([titulo + ': erro registrado na RB', graves.slice(0, 3).join('\n'), 'mau']);
 }
 
+/* ===================== REGISTRO COMPLETO: TUDO QUE A RB ANOTA NO LOG ===================== */
+const MES3 = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+/** Hora do log da RB: "23:10:05", "dec/14 23:10:05", "dec/14/2026 23:10:05", "12-14 23:10:05" ou "2026-12-14 23:10:05" */
+function quandoLog_(t, agora) {
+  t = String(t || '').trim(); const hm = /(\d{1,2}):(\d{2}):(\d{2})/.exec(t); if (!hm) return agora;
+  const hoje = new Date(agora), tz = Session.getScriptTimeZone();
+  const ymd = Utilities.formatDate(hoje, tz, 'yyyy-MM-dd').split('-').map(Number);
+  let a = ymd[0], m = ymd[1] - 1, d = ymd[2], so = true, k;
+  if ((k = /([a-z]{3})\/(\d{1,2})(?:\/(\d{4}))?/i.exec(t))) { m = MES3[k[1].toLowerCase()]; d = Number(k[2]); if (k[3]) a = Number(k[3]); so = false; }
+  else if ((k = /(\d{4})-(\d{2})-(\d{2})/.exec(t))) { a = Number(k[1]); m = Number(k[2]) - 1; d = Number(k[3]); so = false; }
+  else if ((k = /^(\d{2})-(\d{2})\s/.exec(t))) { m = Number(k[1]) - 1; d = Number(k[2]); so = false; }
+  if (m == null || isNaN(m)) return agora;
+  const lh = Utilities.formatDate(hoje, tz, 'HH:mm').split(':').map(Number), desloc = Math.round(((Date.UTC(ymd[0], ymd[1] - 1, ymd[2], lh[0], lh[1]) - agora) / MIN) / 15) * 15; // fuso em minutos
+  let q = Date.UTC(a, m, d, Number(hm[1]), Number(hm[2]), Number(hm[3])) - desloc * MIN;
+  if (q > agora + 10 * MIN) q -= so ? 1440 * MIN : 0;
+  if (q > agora + 10 * MIN) q = Date.UTC(a - 1, m, d, Number(hm[1]), Number(hm[2]), Number(hm[3])) - desloc * MIN; // virada do ano
+  return q;
+}
+/** Em qual grupo cada linha do log entra */
+function categoriaLog_(top, msg) {
+  const t = String(top).toLowerCase(), m = String(msg).toLowerCase();
+  if (/account/.test(t) || /logged (in|out)|login failure|authentication failed|user .* (from|via)/.test(m)) return 'acesso';
+  if (/critical|error/.test(t)) return 'falha';
+  if (/link (up|down)/.test(m) || /interface/.test(t)) return 'interface';
+  if (/dhcp/.test(t)) return 'dhcp';
+  if (/ppp|pppoe|l2tp|sstp|ovpn|ipsec|wireguard|pptp|gre|eoip/.test(t)) return 'vpn';
+  if (/firewall/.test(t)) return 'firewall';
+  if (/warning/.test(t) || /fail|timeout|lost|conflict|loop|denied|unreach|refused/.test(m)) return 'aviso';
+  return 'sistema';
+}
+function registrarTudo_(ss, c, id, d, agora) {
+  const l = d.tudo || []; c.put('lt_' + id, String(agora), 21600); if (!l.length) return;
+  const k = 'lgk_' + id; let vistos = []; try { vistos = JSON.parse(c.get(k) || '[]'); } catch (x) {}
+  const ja = {}; vistos.forEach(h => { ja[h] = 1; });
+  const novos = [];
+  l.forEach(x => { const q = quandoLog_(x.t, agora), h = hs_(Math.floor(q / 1000) + x.msg); if (ja[h]) return; ja[h] = 1; vistos.push(h); novos.push([q, id, categoriaLog_(x.top, x.msg), x.top.slice(0, 80), limpo_(x.msg.slice(0, 500))]); });
+  c.put(k, JSON.stringify(vistos.slice(-900)), 21600);
+  if (!novos.length) return;
+  novos.sort((a, b) => a[0] - b[0]);
+  const a = aba_(ss, 'Log', CAB_LOG); a.getRange(a.getLastRow() + 1, 1, novos.length, CAB_LOG.length).setValues(novos);
+}
+/** Consulta do registro: filtra por RB, grupo e texto; mais novo primeiro */
+function registro_(p) {
+  const ss = planilha_(), a = ss.getSheetByName('Log'); if (!a) return { linhas: [], total: 0, cont: {} };
+  const ult = a.getLastRow(); if (ult < 2) return { linhas: [], total: 0, cont: {} };
+  const ini = Math.max(2, ult - 29999), nomes = nomes_(ss), desde = Date.now() - Math.min(30, Number(p.dias) || 7) * 1440 * MIN, q = String(p.q || '').toLowerCase().trim();
+  const cont = {}, out = [];
+  const v = a.getRange(ini, 1, ult - ini + 1, 5).getValues();
+  for (let i = v.length - 1; i >= 0; i--) {
+    const l = v[i]; if (l[0] < desde) continue; if (p.id && l[1] !== p.id) continue; if (!nomes[l[1]]) continue;
+    if (q && (String(l[4]) + ' ' + l[3] + ' ' + nomes[l[1]]).toLowerCase().indexOf(q) < 0) continue;
+    cont[l[2]] = (cont[l[2]] || 0) + 1;
+    if (p.cat && l[2] !== p.cat) continue;
+    if (out.length < 600) out.push({ t: l[0], id: l[1], rb: nomes[l[1]], cat: l[2], top: l[3], msg: String(l[4]) });
+  }
+  return { linhas: out, total: Object.keys(cont).reduce((s, k) => s + cont[k], 0), cont: cont };
+}
+
 /* ===================== COBERTURA: O QUE ESTÁ E O QUE NÃO ESTÁ SENDO MONITORADO ===================== */
 function cobertura_(r, e, cfg, vivo, ultBk, agora) {
   const o = [], H = 3600000, vig = (e.vig || []).length, tun = (e.portas || []).filter(p => TUNEL.test(p.tipo) && !p.desligada);
@@ -1080,6 +1151,7 @@ function cobertura_(r, e, cfg, vivo, ultBk, agora) {
   o.push(['Dados ao vivo (10 s)', vivo, vivo ? 'chegando' : 'parado', 'O monitor-vivo não está mandando. Cole o código de novo.']);
   o.push(['Aparelhos da rede', !!e.apT && agora - e.apT < 0.5 * H, e.apT ? (e.apN || 0) + ' na rede' : 'sem dados', 'A lista de aparelhos não chegou. Cole o código de novo.']);
   o.push(['Saúde da RB', !!e.saude, e.saude ? 'chegando' : 'sem dados', 'Precisa do código novo.']);
+  { const lt = Number(CacheService.getScriptCache().get('lt_' + r.id) || 0); o.push(['Registro completo do log', !!lt && agora - lt < 0.25 * H, lt ? 'chegando a cada minuto' : 'sem dados', 'Precisa do código novo (versão ' + VERSAO_CODIGO_RB + ').']); }
   if (cfg.velAtivo !== false) o.push(['Teste de velocidade', !!e.vel && agora - e.vel.t < 8 * H, e.vel ? 'último ' + dh_(e.vel.t) : 'nenhum teste', e.temVel ? 'Rode na RB: /system script run monitor-velocidade' : 'Precisa do código novo.']);
   o.push(['Backup diário', !!ultBk && agora - ultBk < 30 * H, ultBk ? 'último ' + dh_(ultBk) : 'nenhum backup', e.temBk ? 'A RB não consegue mandar e-mail: salve o Gmail das RBs em Configurações e cole o código de novo.' : 'Precisa do código novo.']);
   if (prop_('TGCMD') && chatsCmd_(cfg).length) o.push(['Comandos pelo Telegram', !!e.temCmd, e.temCmd ? 'ligado' : 'desligado', 'Cole o código de novo nesta RB.']);
@@ -1261,6 +1333,13 @@ function comandoTelegram_(u) {
   const env = t => chamarTelegram_('sendMessage', { chat_id: m.chat.id, text: t.slice(0, 4000) });
   if (!config_().tgChats.some(x => String(x.id) === String(m.chat.id))) return env('Este chat ainda não está liberado. O administrador libera em Configurações > Avisos no Telegram.');
   const p = m.text.trim().split(/\s+/), cmd = p[0].replace(/@.*/, '').toLowerCase(), arg = p.slice(1).join(' ');
+  const sim = /^(sim|não|nao)\s+(\d+)$/i.exec(m.text.trim());
+  if (sim) {
+    if (Number(m.chat.id) < 0) return env('Confirmação só vale em conversa direta com o robô, não em grupo.');
+    const nome = (m.from && (m.from.first_name || m.from.username)) || 'Telegram';
+    if (/^n/i.test(sim[1])) { cancelarOrdem_({ cid: sim[2] }); return env('Cancelado. Nada foi feito na RB.'); }
+    try { const r = confirmarOrdem_({ cid: sim[2] }, { nome: nome + ' (Telegram)', tg: true }); return env('✅ ' + r.nome + ' na ' + r.rb + ': ' + r.res); } catch (x) { return env(x.message); }
+  }
   if (cmd === '/status') return env('Situação agora (' + dh_(Date.now(), 'HH:mm') + ')\n\n' + textoStatus_());
   if (cmd === '/quedas') {
     const l = eventos_({}).slice(0, 10);
@@ -1273,7 +1352,7 @@ function comandoTelegram_(u) {
   }
   if (chaveIA_() && (cmd === '/ia' || cmd.charAt(0) !== '/')) {
     const q = cmd === '/ia' ? arg : m.text.trim();
-    if (q) { try { return env('🤖 ' + perguntarIA_({ pergunta: q }, {}).resposta); } catch (x) { return env('O assistente não respondeu agora: ' + x.message); } }
+    if (q) { try { const r = perguntarIA_({ pergunta: q }, { tg: true, nome: (m.from && (m.from.first_name || m.from.username)) || 'Telegram' }); return env('🤖 ' + r.resposta + ((r.confirmar || []).length ? '\n\n' + r.confirmar.map(c => 'Para ' + c.texto + ' responda: sim ' + c.cid + '   (ou: não ' + c.cid + ')').join('\n') : '')); } catch (x) { return env('O assistente não respondeu agora: ' + x.message); } }
   }
   env('Comandos do Monitor das RBs:\n/status  situação de todas as RBs\n/quedas  últimas quedas e avisos\n/buscar texto  procura um aparelho por nome, IP ou MAC' + (chaveIA_() ? '\n\nOu escreva qualquer pergunta, que o assistente de IA responde. Ex.: por que a Cotia 2 está lenta?' : ''));
 }
@@ -1295,8 +1374,19 @@ function resumoDiario() {
   const fatos = Object.keys(cont).map(rb => rb + ': ' + Object.keys(cont[rb]).filter(t => N[t]).map(t => cont[rb][t] + ' ' + N[t]).join(', ')).filter(l => !/: $/.test(l));
   let txt = '☀️ Resumo da rede, ' + dh_(Date.now(), 'dd/MM') + '\n\nAgora:\n' + textoStatus_() + '\n\nÚltimas 24 horas:\n' + (fatos.join('\n') || 'Nenhum problema. 👍');
   if (chaveIA_()) try { txt += '\n\n🤖 Análise do assistente:\n' + perguntarIA_({ pergunta: 'Faça a análise do dia: o que mais preocupa na rede agora e nas últimas 24 horas, e o que fazer primeiro. No máximo 6 linhas.' }, {}).resposta; } catch (x) {}
+  try { if (new Date().getDay() === 1) relatorioSemanal_(cfg); } catch (x) { console.error('Semanal: ' + x.message); }
   if (telegram_(cfg.tgChats, txt)) return;
   const para = cfg.emails || prop_('EMAIL'); if (para) MailApp.sendEmail(para, 'Resumo da rede ' + dh_(Date.now(), 'dd/MM'), txt);
+}
+/** Segunda-feira: a IA analisa a semana e manda por e-mail e Telegram */
+function relatorioSemanal_(cfg) {
+  if (cfg.semanalAtivo === false || !chaveIA_()) return;
+  const desde = Date.now() - 7 * 1440 * MIN, ev = eventos_({}).filter(e => e.t >= desde), cont = {};
+  ev.forEach(e => { const k = cont[e.rb] || (cont[e.rb] = {}); k[e.tipo] = (k[e.tipo] || 0) + 1; });
+  const r = perguntarIA_({ pergunta: 'Faça o relatório da SEMANA (últimos 7 dias) para o gestor. Contagem de acontecimentos por RB: ' + JSON.stringify(cont) + '. Diga em tópicos curtos: 1) como foi a semana em uma frase; 2) o que piorou; 3) o que melhorou; 4) as 3 coisas para fazer esta semana, da mais importante para a menos. No máximo 20 linhas.' }, {});
+  const txt = '📊 Relatório da semana, ' + dh_(desde, 'dd/MM') + ' a ' + dh_(Date.now(), 'dd/MM') + '\n\n' + r.resposta;
+  telegram_(cfg.tgChats, txt);
+  const para = cfg.emailsRelatorio || cfg.emails || prop_('EMAIL'); if (para) MailApp.sendEmail(para, 'Relatório da semana da rede (assistente de IA)', txt);
 }
 
 /* ===================== CONSULTAS DO PAINEL ===================== */
@@ -1489,7 +1579,7 @@ const SCRIPT_RB = String.raw`# Monitor das RBs - so le informacoes, nao muda nad
 }
 :do {:local f [:parse ":return [/system health get voltage]"]; :set d ($d . "volt=" . [$f] . $n)} on-error={:do {:local f [:parse ":return [/system health get [find name=\"voltage\"] value]"]; :set d ($d . "volt=" . [$f] . $n)} on-error={}}
 :do {:set d ($d . "hs=" . [:len [/ip hotspot active find]] . $n)} on-error={}
-:set d ($d . "cv=__CV__" . $n . "cmd=" . [:len [/system scheduler find name="monitor-comandos"]] . $n . "vel=" . [:len [/system scheduler find name="monitor-velocidade"]] . $n . "bk=" . [:len [/system scheduler find name="monitor-backup"]] . $n)
+:set d ($d . "cv=__CV__" . $n . "cmd=" . [:len [/system scheduler find name="monitor-comandos"]] . $n . "ord=" . [:len [/system scheduler find name="monitor-ordens"]] . $n . "vel=" . [:len [/system scheduler find name="monitor-velocidade"]] . $n . "bk=" . [:len [/system scheduler find name="monitor-backup"]] . $n)
 :foreach i in=[/interface gre find] do={:do {:set d ($d . "k|" . [/interface gre get $i name] . "|" . [/interface gre get $i keepalive] . $n)} on-error={}}
 :do {
 :local lg [/log find where (topics~"critical" || topics~"error" || message~"conflict" || message~"loop detected")]
@@ -1564,6 +1654,67 @@ const SCRIPT_BACKUP = String.raw`# Backup diario: manda a configuracao por e-mai
 :do {:local f [:parse ("/system backup save name=" . $nm . " dont-encrypt=yes")]; $f} on-error={:do {/system backup save name=$nm} on-error={}}
 :delay 10s
 :do {/tool e-mail send to="__EMAIL__" subject=("[RB-BACKUP] " . $ser . " | " . $idn) body="Backup automatico do Monitor das RBs" file=[:toarray ($nm . ".rsc," . $nm . ".backup")]} on-error={:log warning "monitor-backup: nao consegui mandar o e-mail"}
+`;
+
+const SCRIPT_LOG = String.raw`# Registro completo: a cada minuto manda tudo que a RB anotou no log (acessos, falhas, portas, DHCP, VPN, sistema)
+:local ser [/system identity get name]
+:do {:local x [/system routerboard get serial-number]; :if ([:len $x] > 0) do={:set ser $x}} on-error={}
+:local n "\n"
+:local d ("k=__CHAVE__" . $n . "id=" . $ser . $n . "tipo=log" . $n)
+:local lg [/log find]
+:local nl [:len $lg]
+:local i0 0
+:if ($nl > 150) do={:set i0 ($nl - 150)}
+:if ($nl > 0) do={:for i from=$i0 to=($nl - 1) do={:if ([:len $d] < 60000) do={:do {:local x [:pick $lg $i]; :set d ($d . "L|" . [/log get $x time] . "|" . [:tostr [/log get $x topics]] . "|" . [/log get $x message] . $n)} on-error={}}}}
+:do {/tool fetch url="__URL__" mode=https http-method=post http-header-field="Content-Type: text/plain" http-data=$d output=none} on-error={}
+`;
+
+const SCRIPT_ORD = String.raw`# Acoes do painel e da IA: a cada 15 s le a fila no robo de comandos e faz so as ordens desta RB
+:local api "https://api.telegram.org/bot__TGCMD__"
+:local alvo "__URL__"
+:local n "\n"
+:local idn [/system identity get name]
+:local ser $idn
+:do {:local x [/system routerboard get serial-number]; :if ([:len $x] > 0) do={:set ser $x}} on-error={}
+:local me ""
+:for i from=0 to=([:len $ser] - 1) do={:local c [:pick $ser $i]; :if ($c ~ "[A-Za-z0-9-]") do={:set me ($me . $c)}}
+:local ult 0
+:do {:set ult [:tonum [/system scheduler get [find name="monitor-ordens"] comment]]} on-error={}
+:if ([:typeof $ult] != "num") do={:set ult 0}
+:local r ""
+:do {:set r ([/tool fetch url=($api . "/getMyDescription\3Flanguage_code=zu") output=user as-value]->"data")} on-error={}
+:local p [:find $r "\"description\":\""]
+:if ([:typeof $p] = "num") do={
+:local t [:pick $r ($p + 15) [:find $r "\"" ($p + 15)]]
+:while ([:len $t] > 0) do={
+:local q [:find $t ";"]
+:local e $t
+:if ([:typeof $q] = "num") do={:set e [:pick $t 0 $q]; :set t [:pick $t ($q + 1) [:len $t]]} else={:set t ""}
+:local o [:toarray $e]
+:if ([:len $o] >= 4) do={
+:local oid [:tonum ($o->1)]
+:if (([:tostr ($o->0)] = "O") && ([:tostr ($o->2)] = $me) && ([:typeof $oid] = "num")) do={:if ($oid > $ult) do={
+:set ult $oid
+:do {/system scheduler set [find name="monitor-ordens"] comment=[:tostr $oid]} on-error={}
+:local ac [:tostr ($o->3)]
+:local a1 ""
+:if ([:len $o] >= 5) do={:set a1 [:tostr ($o->4)]}
+:local m ""
+:local ok "1"
+:if ($ac = "status") do={:local rec 0; :do {:set rec [/ping 8.8.8.8 count=3]} on-error={}; :set m ("no ar ha " . [/system resource get uptime] . ", CPU " . [/system resource get cpu-load] . "%, RouterOS " . [/system resource get version] . ", internet respondeu " . $rec . " de 3")}
+:if ($ac = "ping") do={:local rec 0; :do {:set rec [/ping [:toip $a1] count=5]} on-error={}; :set m ("ping em " . $a1 . " respondeu " . $rec . " de 5"); :if ($rec = 0) do={:set ok "0"}}
+:if ($ac = "velocidade") do={:do {/system script run monitor-velocidade; :set m "teste de velocidade feito, o resultado aparece no painel"} on-error={:set m "nao consegui rodar o teste de velocidade"; :set ok "0"}}
+:if ($ac = "backup") do={:do {/system script run monitor-backup; :set m "backup feito e enviado por e-mail"} on-error={:set m "nao consegui fazer o backup"; :set ok "0"}}
+:if ($ac = "tunel") do={:if ([:len [/interface find name=$a1]] = 0) do={:set m ("nao achei " . $a1); :set ok "0"} else={/interface disable [find name=$a1]; :delay 3s; /interface enable [find name=$a1]; :delay 8s; :if ([/interface get [find name=$a1] running]) do={:set m ($a1 . " religado, funcionando de novo")} else={:set m ($a1 . " religado, mas ainda sem resposta"); :set ok "0"}}}
+:if ($ac = "porta_off") do={:if ([:len [/interface find name=$a1]] = 0) do={:set m ("nao achei " . $a1); :set ok "0"} else={/interface disable [find name=$a1]; :set m ($a1 . " desligada")}}
+:if ($ac = "porta_on") do={:if ([:len [/interface find name=$a1]] = 0) do={:set m ("nao achei " . $a1); :set ok "0"} else={/interface enable [find name=$a1]; :set m ($a1 . " ligada")}}
+:if ($ac = "bloquear") do={:if ([:len [/ip firewall filter find comment="monitor-bloqueio"]] = 0) do={:local f [/ip firewall filter find]; :if ([:len $f] > 0) do={/ip firewall filter add chain=forward src-address-list=monitor-bloqueados action=drop comment="monitor-bloqueio" place-before=[:pick $f 0]} else={/ip firewall filter add chain=forward src-address-list=monitor-bloqueados action=drop comment="monitor-bloqueio"}}; :if ([:len [/ip firewall address-list find list=monitor-bloqueados address=$a1]] = 0) do={/ip firewall address-list add list=monitor-bloqueados address=$a1 comment="bloqueado pelo painel"}; :set m ($a1 . " bloqueado, sem internet")}
+:if ($ac = "desbloquear") do={/ip firewall address-list remove [find list=monitor-bloqueados address=$a1]; :set m ($a1 . " liberado")}
+:if ($ac = "reiniciar") do={:set m "reiniciando agora, volta em 1 a 2 minutos"}
+:if ([:len $m] = 0) do={:set m ("nao conheco a acao " . $ac); :set ok "0"}
+:do {/tool fetch url=$alvo mode=https http-method=post http-header-field="Content-Type: text/plain" http-data=("k=__CHAVE__" . $n . "id=" . $ser . $n . "tipo=ordem" . $n . "oid=" . $oid . $n . "ok=" . $ok . $n . "res=" . $m) output=none} on-error={}
+:if ($ac = "reiniciar") do={:delay 3s; /system reboot}
+}}}}}
 `;
 
 const SCRIPT_VEL = String.raw`# Teste de velocidade: baixa 50 MB da Cloudflare e manda o tempo para o painel
@@ -1650,8 +1801,9 @@ function montarCodigo_(url, chave, email, tgcmd, cfg) {
   const f = t => t.split('__CV__').join(String(VERSAO_CODIGO_RB)).split('__URL__').join(url).split('__CHAVE__').join(chave).split('__EMAIL__').join(email || '').split('__TGCMD__').join(tgcmd || '').split('__TGCHATS__').join(chats).trim().split('\n')
     .map(l => l.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$')).join('\\r\\n\\\n    ');
   const pol = 'policy=ftp,read,write,test', pbk = 'policy=ftp,read,write,policy,test,sensitive', o = [];
-  [['monitor-rb', SCRIPT_RB, '5m', 'startup', pol], ['monitor-vivo', SCRIPT_VIVO, '10s', 'startup', pol], ['monitor-backup', SCRIPT_BACKUP, '1d', '03:30:00', pbk], ['monitor-velocidade', SCRIPT_VEL, cfg.velAtivo === false ? '' : '6h', '04:10:00', pol],
-    ['monitor-comandos', SCRIPT_CMD, tgcmd && chats ? '15s' : '', 'startup', 'policy=ftp,reboot,read,write,policy,test,sensitive']].forEach(x => x[2] ? o.push(
+  [['monitor-rb', SCRIPT_RB, '5m', 'startup', pol], ['monitor-vivo', SCRIPT_VIVO, '10s', 'startup', pol], ['monitor-log', SCRIPT_LOG, '1m', 'startup', pol], ['monitor-backup', SCRIPT_BACKUP, '1d', '03:30:00', pbk], ['monitor-velocidade', SCRIPT_VEL, cfg.velAtivo === false ? '' : '6h', '04:10:00', pol],
+    ['monitor-comandos', SCRIPT_CMD, tgcmd && chats ? '15s' : '', 'startup', 'policy=ftp,reboot,read,write,policy,test,sensitive'],
+    ['monitor-ordens', SCRIPT_ORD, tgcmd ? '15s' : '', 'startup', 'policy=ftp,reboot,read,write,policy,test,sensitive']].forEach(x => x[2] ? o.push(
     '/system scheduler remove [find name="' + x[0] + '"]', '/system script remove [find name="' + x[0] + '"]',
     '/system script add name="' + x[0] + '" ' + x[4] + ' source="' + f(x[1]) + '"',
     '/system scheduler add name="' + x[0] + '" interval=' + x[2] + ' start-time=' + x[3] + ' ' + x[4] + ' on-event="/system script run ' + x[0] + '"') : o.push('/system scheduler remove [find name="' + x[0] + '"]', '/system script remove [find name="' + x[0] + '"]'));
@@ -1660,6 +1812,137 @@ function montarCodigo_(url, chave, email, tgcmd, cfg) {
     ':do {:local f [:parse "/tool e-mail set server=smtp.gmail.com port=587 tls=starttls"]; $f} on-error={:do {:local f [:parse "/tool e-mail set address=[:resolve smtp.gmail.com] port=587 start-tls=yes"]; $f} on-error={}}',
     '/tool e-mail set from="' + q(m.e) + '" user="' + q(m.e) + '" password="' + q(m.s) + '"');
   return ini.concat(o, '/system script run monitor-rb', m.e && m.s ? '/system script run monitor-backup' : '', '').join('\n');
+}
+
+/* ===================== AÇÕES NA RB: o painel e a IA mandam, a RB busca e faz ===================== */
+// A RB busca as ordens a cada 15 segundos numa fila guardada no próprio robô de comandos do Telegram
+// (descrição escondida, idioma "zu"), porque o Google não deixa a RB ler a resposta do sistema direto.
+const ACOES = {
+  status: { nome: 'Ver como está', seguro: true },
+  ping: { nome: 'Testar ping', seguro: true, arg: 'ip' },
+  velocidade: { nome: 'Teste de velocidade', seguro: true },
+  backup: { nome: 'Backup agora', seguro: true },
+  tunel: { nome: 'Religar túnel', seguro: true, arg: 'porta' },
+  porta_off: { nome: 'Desligar porta', seguro: false, arg: 'porta' },
+  porta_on: { nome: 'Ligar porta', seguro: false, arg: 'porta' },
+  bloquear: { nome: 'Bloquear aparelho', seguro: false, arg: 'ip' },
+  desbloquear: { nome: 'Desbloquear aparelho', seguro: false, arg: 'ip' },
+  reiniciar: { nome: 'Reiniciar a RB', seguro: false }
+};
+const CAB_ORD = ['ordem', 'criada', 'id', 'ação', 'detalhe', 'quem', 'origem', 'situação', 'resultado', 'terminou'];
+const jprop_ = (k, def) => { try { return JSON.parse(prop_(k) || '') || def; } catch (x) { return def; } };
+/** Confere e limpa o pedido. Devolve a RB e o argumento prontos, ou dá erro em português. */
+function validarOrdem_(rbId, acao, arg) {
+  const a = ACOES[acao]; if (!a) throw new Error('Ação desconhecida: ' + acao);
+  const ss = planilha_(), rb = listar_(ss.getSheetByName('RBs')).find(r => r.id === rbId || chaveRB_(r.apelido || r.nome) === String(rbId).toLowerCase() || String(r.apelido || r.nome).toLowerCase() === String(rbId).toLowerCase());
+  if (!rb) throw new Error('Não achei a RB "' + rbId + '".');
+  arg = String(arg || '').trim();
+  if (a.arg === 'ip' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(arg)) throw new Error('Diga o IP, por exemplo 8.8.8.8.');
+  if (a.arg === 'porta') { if (!/^[A-Za-z0-9._\/-]{1,40}$/.test(arg)) throw new Error('Diga o nome da porta ou do túnel, por exemplo ether5.');
+    if (!((rb.est || {}).portas || []).some(p => p.nome === arg)) throw new Error('A RB ' + (rb.apelido || rb.nome) + ' não tem a porta "' + arg + '".'); }
+  if (!a.arg) arg = '';
+  if (!prop_('TGCMD')) throw new Error('Para mandar ações para a RB, ligue antes o robô de comandos em Configurações.');
+  if (!(rb.est || {}).temOrd) throw new Error('A RB ' + (rb.apelido || rb.nome) + ' ainda não recebe ações. Cole nela o código novo (versão ' + VERSAO_CODIGO_RB + ').');
+  return { rb: rb, arg: arg, a: a };
+}
+/** Coloca a ordem na fila. Quem decide se pode é quem chama. */
+function criarOrdem_(rbId, acao, arg, quem, origem) {
+  const v = validarOrdem_(rbId, acao, arg);
+  return comTrava_(() => {
+    const oid = (Number(prop_('OID')) || 0) + 1; gravar_('OID', String(oid));
+    const fila = jprop_('FILA', []); fila.push({ oid: oid, rb: v.rb.id.replace(/^rb_/, ''), id: v.rb.id, acao: acao, arg: v.arg, t: Date.now() });
+    gravar_('FILA', JSON.stringify(fila));
+    aba_(planilha_(), 'Ordens', CAB_ORD).appendRow([oid, Date.now(), v.rb.id, acao, limpo_(v.arg), limpo_(quem), origem, 'enviada', '', '']);
+    publicarFila_(fila);
+    return { oid: oid, rb: v.rb.apelido || v.rb.nome, nome: v.a.nome };
+  });
+}
+function publicarFila_(fila) {
+  const t = prop_('TGCMD'); if (!t) return;
+  const agora = Date.now(); let txt = '';
+  fila.filter(o => agora - o.t < 3 * MIN).slice().reverse().forEach(o => { const e = ['O', o.oid, o.rb, o.acao, o.arg].join(','); if ((txt + ';' + e).length < 500) txt = txt ? e + ';' + txt : e; });
+  try { UrlFetchApp.fetch('https://api.telegram.org/bot' + t + '/setMyDescription', { method: 'post', contentType: 'application/json', payload: JSON.stringify({ description: txt, language_code: 'zu' }), muteHttpExceptions: true }); }
+  catch (x) { console.error('Fila: ' + x.message); }
+}
+function limparFila_() {
+  const fila = jprop_('FILA', []), agora = Date.now(), velhas = fila.filter(o => agora - o.t >= 3 * MIN); if (!velhas.length) return;
+  comTrava_(() => {
+    const f2 = jprop_('FILA', []).filter(o => agora - o.t < 3 * MIN); gravar_('FILA', JSON.stringify(f2)); publicarFila_(f2);
+    velhas.forEach(o => atualizarOrdem_(o.oid, 'sem resposta', 'A RB não buscou a ordem em 3 minutos (fora do ar ou sem o código novo).'));
+  });
+}
+function atualizarOrdem_(oid, sit, res) {
+  const a = planilha_().getSheetByName('Ordens'); if (!a || a.getLastRow() < 2) return null;
+  const n = a.getLastRow() - 1, ini = Math.max(0, n - 500), v = a.getRange(2 + ini, 1, n - ini, 1).getValues();
+  for (let i = v.length - 1; i >= 0; i--) if (Number(v[i][0]) === Number(oid)) { const lin = 2 + ini + i; a.getRange(lin, 8, 1, 3).setValues([[sit, limpo_(String(res).slice(0, 500)), Date.now()]]); return a.getRange(lin, 1, 1, 10).getValues()[0]; }
+  return null;
+}
+/** A RB respondeu: guarda o resultado, tira da fila e avisa */
+function registrarOrdem_(ss, c, id, d, agora, avisos) {
+  const oid = Number(d.oid); if (!oid) return;
+  const fila = jprop_('FILA', []), o = fila.find(x => x.oid === oid); if (!o || o.id !== id) return;
+  const f2 = fila.filter(x => x.oid !== oid); gravar_('FILA', JSON.stringify(f2)); publicarFila_(f2);
+  const res = String(d.res || 'feito').slice(0, 400), ok = d.ok !== '0';
+  c.put('ores_' + oid, JSON.stringify({ ok: ok, res: res }), 3600);
+  const l = atualizarOrdem_(oid, ok ? 'feita' : 'erro', res);
+  const nome = nomes_(ss)[id] || id, ac = (ACOES[o.acao] || {}).nome || o.acao;
+  novoEvento_(ss.getSheetByName('Eventos'), agora, id, 'acao', ac + (o.arg ? ' ' + o.arg : ''), (l ? String(l[5]).replace(/^'/, '') + ': ' : '') + res, 1);
+  if (l && /^(auto|ia-telegram)$/.test(l[6])) avisos.push([(l[6] === 'auto' ? '🛠️ Conserto automático em ' : '🤖 ') + nome, ac + (o.arg ? ' ' + o.arg : '') + ': ' + res, ok ? 'bom' : 'mau']);
+}
+function esperarOrdem_(oid, seg) {
+  const c = CacheService.getScriptCache();
+  for (let i = 0; i <= Math.ceil(seg / 2); i++) { const v = c.get('ores_' + oid); if (v) return JSON.parse(v); if (i < Math.ceil(seg / 2)) Utilities.sleep(2000); }
+  return null;
+}
+/** Pedido pelo painel: ação segura sai na hora (técnico); perigosa só o admin, confirmando */
+function ordem_(p, eu) {
+  const a = ACOES[p.acao]; if (!a) throw new Error('Ação desconhecida.');
+  if (!a.seguro && (NIVEL[eu.papel] || 0) < 3) throw new Error('Só o administrador pode ' + a.nome.toLowerCase() + '.');
+  if (!a.seguro && !p.confirmo) throw new Error('Confirme antes de ' + a.nome.toLowerCase() + '.');
+  const r = criarOrdem_(p.id, p.acao, p.arg, (eu.nome || eu.login || 'painel') + ' (painel)', 'painel');
+  const fim = esperarOrdem_(r.oid, 25);
+  return Object.assign(r, fim ? { feito: true, ok: fim.ok, res: fim.res } : { feito: false, res: 'Enviado. A RB faz em até 15 segundos; o resultado aparece no histórico.' });
+}
+/** Histórico de ações de uma RB e o que espera confirmação */
+function ordens_(p) {
+  const a = planilha_().getSheetByName('Ordens'), out = [];
+  if (a && a.getLastRow() > 1) { const n = a.getLastRow() - 1, ini = Math.max(0, n - 400), v = a.getRange(2 + ini, 1, n - ini, 10).getValues();
+    for (let i = v.length - 1; i >= 0 && out.length < 25; i--) if (!p.id || v[i][2] === p.id) out.push({ oid: v[i][0], t: v[i][1], id: v[i][2], acao: v[i][3], nome: (ACOES[v[i][3]] || {}).nome || v[i][3], arg: String(v[i][4]).replace(/^'/, ''), quem: String(v[i][5]).replace(/^'/, ''), origem: v[i][6], sit: v[i][7], res: String(v[i][8]).replace(/^'/, '') }); }
+  const conf = jprop_('CONF', []).filter(c => Date.now() - c.t < 30 * MIN && (!p.id || c.id === p.id));
+  return { lista: out, conf: conf, acoes: Object.keys(ACOES).map(k => ({ k: k, nome: ACOES[k].nome, seguro: ACOES[k].seguro, arg: ACOES[k].arg || '' })) };
+}
+/** A IA pediu algo perigoso: fica esperando o "sim" de alguém */
+function pedirConfirmacao_(rbId, acao, arg, quem) {
+  const v = validarOrdem_(rbId, acao, arg), conf = jprop_('CONF', []).filter(c => Date.now() - c.t < 30 * MIN);
+  const cid = (Number(prop_('CID')) || 0) + 1; gravar_('CID', String(cid));
+  const c = { cid: cid, id: v.rb.id, rb: v.rb.apelido || v.rb.nome, acao: acao, arg: v.arg, nome: v.a.nome, quem: quem, t: Date.now() };
+  conf.push(c); gravar_('CONF', JSON.stringify(conf.slice(-20))); return c;
+}
+function confirmarOrdem_(p, eu) {
+  const conf = jprop_('CONF', []), c = conf.find(x => x.cid === Number(p.cid) && Date.now() - x.t < 30 * MIN); if (!c) throw new Error('Esse pedido já foi feito, cancelado ou passou de 30 minutos.');
+  gravar_('CONF', JSON.stringify(conf.filter(x => x.cid !== c.cid)));
+  const r = criarOrdem_(c.id, c.acao, c.arg, (eu.nome || eu.login || 'admin') + ' confirmou pedido da IA', eu.tg ? 'ia-telegram' : 'ia');
+  const fim = esperarOrdem_(r.oid, eu.tg ? 20 : 25);
+  return Object.assign(r, fim ? { feito: true, ok: fim.ok, res: fim.res } : { feito: false, res: 'Enviado. A RB faz em até 15 segundos.' });
+}
+function cancelarOrdem_(p) { gravar_('CONF', JSON.stringify(jprop_('CONF', []).filter(x => x.cid !== Number(p.cid)))); return { ok: true }; }
+/** Conserto automático: túnel caído há 2 minutos com a internet da RB funcionando -> religa sozinho (no máximo 1 vez a cada 30 min) */
+function consertoPendente_(id, nome, agora, caiu) {
+  const l = jprop_('CONSERTOS', []).filter(x => !(x.id === id && x.nome === nome));
+  if (caiu) l.push({ id: id, nome: nome, t: agora }); gravar_('CONSERTOS', JSON.stringify(l.slice(-30)));
+}
+function rodarConsertos_() {
+  const l = jprop_('CONSERTOS', []); if (!l.length) return;
+  const cfg = config_(), agora = Date.now(), c = CacheService.getScriptCache(), fica = [], avisos = [];
+  l.forEach(x => {
+    if (agora - x.t < 2 * MIN) return fica.push(x);
+    if (agora - x.t > 40 * MIN) return; // desistiu: o aviso de túnel caído continua valendo
+    fica.push(x);
+    if (cfg.iaAuto === false || c.get('fx_' + x.id + x.nome)) return;
+    if (agora - (Number(c.get('v_' + x.id)) || 0) > MINUTOS_SEM_SINAL * MIN) return; // a RB inteira está fora: não adianta
+    try { criarOrdem_(x.id, 'tunel', x.nome, 'Conserto automático', 'auto'); c.put('fx_' + x.id + x.nome, '1', 1800); } catch (e) { c.put('fx_' + x.id + x.nome, '1', 1800); console.error('Conserto: ' + e.message); }
+  });
+  gravar_('CONSERTOS', JSON.stringify(fica));
 }
 
 /* ===================== ASSISTENTE DE IA ===================== */
@@ -1672,11 +1955,11 @@ function salvarIA_(p) {
   gravar_('IA', k);
   return { ok: true };
 }
-function chamarIA_(chave, sistema, conversa) {
+function chamarIA_(chave, sistema, conversa, tools) {
   const modelos = [prop_('IA_MODELO'), MODELO_IA, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-lite-latest'].filter((m, i, a) => m && a.indexOf(m) === i);
   let erro;
   for (let i = 0; i < modelos.length; i++) {
-    try { const t = chamarModelo_(modelos[i], chave, sistema, conversa); if (prop_('IA_MODELO') !== modelos[i]) gravar_('IA_MODELO', modelos[i]); return t; }
+    try { const t = chamarModelo_(modelos[i], chave, sistema, conversa, tools); if (prop_('IA_MODELO') !== modelos[i]) gravar_('IA_MODELO', modelos[i]); return t; }
     catch (x) { erro = x; if (!x.modelo) throw x; }
   }
   throw new Error('Nenhum modelo do Gemini respondeu: ' + erro.message);
@@ -1686,12 +1969,12 @@ function testarIA() {
   const k = chaveIA_(); if (!k) throw new Error('Não tem chave salva. Cole em CHAVE_IA no começo do código ou ligue pelo painel.');
   console.log('Chave com ' + k.length + ' letras. Resposta: ' + chamarIA_(k, 'Responda em português.', [{ role: 'user', parts: [{ text: 'Diga: assistente funcionando' }] }]) + ' (modelo ' + prop_('IA_MODELO') + ')');
 }
-function chamarModelo_(modelo, chave, sistema, conversa) {
+function chamarModelo_(modelo, chave, sistema, conversa, tools) {
   let r;
   try {
     r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave },
-      payload: JSON.stringify({ system_instruction: { parts: [{ text: sistema }] }, contents: conversa, generationConfig: { temperature: 0.3, maxOutputTokens: 1200 } })
+      payload: JSON.stringify(Object.assign({ system_instruction: { parts: [{ text: sistema }] }, contents: conversa, generationConfig: { temperature: 0.3, maxOutputTokens: 1200 } }, tools ? { tools: tools } : {}))
     });
   } catch (x) { throw new Error('Não consegui falar com o assistente de IA.'); }
   let j = {}; try { j = JSON.parse(r.getContentText()); } catch (x) {}
@@ -1702,6 +1985,7 @@ function chamarModelo_(modelo, chave, sistema, conversa) {
     throw new Error(r.getResponseCode() === 429 ? 'O limite grátis do assistente acabou por agora. Tente daqui a pouco.' : /API key/i.test(m) ? 'A chave do assistente não foi aceita. Confira em Configurações.' : 'O assistente recusou: ' + (m || r.getResponseCode()));
   }
   const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  if (tools) return t;
   return t.map(x => x.text || '').join('').trim() || 'Não tenho resposta para isso agora.';
 }
 /** O que o assistente sabe da rede: situação de cada RB agora + últimos acontecimentos */
@@ -1732,8 +2016,30 @@ function perguntarIA_(p, eu) {
   if (q >= 60) throw new Error('Muitas perguntas nesta hora. Tente daqui a pouco.'); c.put(lim, String(q + 1), 3700);
   const sistema = 'Você é o assistente do Monitor das RBs, um sistema que monitora roteadores MikroTik (RBs) de uma empresa. Responda SEMPRE em português do Brasil, simples e direto, para quem não é técnico. ' +
     'Use só os dados abaixo; se não estiver neles, diga que o sistema não tem essa informação. Nunca invente números. Quando sugerir algo para fazer na RB, dê o passo a passo curto e, se for comando de terminal RouterOS, mostre o comando exato. ' +
+    (prop_('TGCMD') && eu && (eu.tg || (NIVEL[eu.papel] || 0) >= 2) ? 'Você PODE agir nas RBs com a ferramenta executar_acao. Use quando o usuário pedir uma ação ou quando for o jeito óbvio de responder (ex.: "como está a Cotia 2 agora" -> status; "a internet do EG está ruim" -> ping 8.8.8.8). Ações seguras (status, ping, velocidade, backup, tunel) acontecem na hora; as perigosas (reiniciar, porta_off, porta_on, bloquear, desbloquear) ficam esperando o sim de um administrador: avise isso. Nunca mande ação para mais de 3 RBs de uma vez. ' : '') +
     'Para ações à distância, lembre que existe o robô de comandos do Telegram: /rb NOME status | ping IP | reiniciar confirmo | tunel NOME | porta NOME desligar/ligar | bloquear IP | desbloquear IP | backup (NOME = nomeNosComandos, ou "todas" no status). ' +
     'Nunca peça nem repita senhas ou códigos de robô. Respostas curtas: no máximo 12 linhas, a não ser que peçam mais. Sem tabelas.\n\n' + contextoIA_();
   const hist = (Array.isArray(p.historico) ? p.historico : []).slice(-6).filter(h => h && h.t).map(h => ({ role: h.ia ? 'model' : 'user', parts: [{ text: String(h.t).slice(0, 2000) }] }));
-  return { resposta: chamarIA_(k, sistema, hist.concat([{ role: 'user', parts: [{ text: pergunta }] }])) };
+  const conversa = hist.concat([{ role: 'user', parts: [{ text: pergunta }] }]);
+  if (!prop_('TGCMD') || !(eu && (eu.tg || (NIVEL[eu.papel] || 0) >= 2))) return { resposta: chamarIA_(k, sistema, conversa) };
+  const tools = [{ function_declarations: [{ name: 'executar_acao', description: 'Manda uma RB fazer uma ação agora e devolve o resultado.',
+    parameters: { type: 'OBJECT', properties: { rb: { type: 'STRING', description: 'nomeNosComandos da RB (ou o nome)' }, acao: { type: 'STRING', enum: Object.keys(ACOES) }, detalhe: { type: 'STRING', description: 'IP para ping/bloquear/desbloquear, nome da porta ou túnel para tunel/porta_off/porta_on; vazio nas outras' } }, required: ['rb', 'acao'] } }] }];
+  let partes = chamarIA_(k, sistema, conversa, tools);
+  const chamadas = partes.filter(x => x.functionCall).slice(0, 3), conf = [], respostas = [];
+  if (!chamadas.length) return { resposta: partes.map(x => x.text || '').join('').trim() || 'Não tenho resposta para isso agora.' };
+  const quem = (eu && (eu.nome || eu.login)) || 'Telegram';
+  chamadas.forEach(cx => {
+    const a = cx.functionCall.args || {}, ac = String(a.acao || ''); let r;
+    try {
+      if (!ACOES[ac]) throw new Error('ação desconhecida');
+      if (ACOES[ac].seguro) { const o = criarOrdem_(a.rb, ac, a.detalhe, 'IA, pedido de ' + quem, eu && eu.tg ? 'ia-telegram' : 'ia'), f = esperarOrdem_(o.oid, chamadas.length > 1 ? 15 : 25); r = { rb: o.rb, acao: o.nome, feito: !!f, ok: f ? f.ok : null, resultado: f ? f.res : 'enviado, a RB ainda não respondeu (faz em até 15 s)' }; }
+      else { const c = pedirConfirmacao_(a.rb, ac, a.detalhe, quem); conf.push(c); r = { rb: c.rb, acao: c.nome, esperando_confirmacao: true, numero: c.cid }; }
+    } catch (x) { r = { erro: x.message }; }
+    respostas.push({ functionResponse: { name: 'executar_acao', response: r } });
+  });
+  let txt = '';
+  try { const p2 = chamarIA_(k, sistema + '\n\nExplique o resultado em poucas linhas. Se algo ficou esperando confirmação, diga que precisa do sim de um administrador' + (eu && eu.tg ? ' respondendo "sim NÚMERO" aqui.' : ' no botão Confirmar.'), conversa.concat([{ role: 'model', parts: chamadas }, { role: 'user', parts: respostas }]), tools);
+    txt = p2.map(x => x.text || '').join('').trim(); } catch (x) {}
+  if (!txt) txt = respostas.map(r => { const v = r.functionResponse.response; return v.erro ? 'Não deu: ' + v.erro : v.esperando_confirmacao ? v.acao + ' na ' + v.rb + ': precisa do sim de um administrador (pedido ' + v.numero + ').' : v.acao + ' na ' + v.rb + ': ' + v.resultado; }).join('\n');
+  return { resposta: txt, confirmar: conf.map(c => ({ cid: c.cid, texto: c.nome + (c.arg ? ' ' + c.arg : '') + ' na ' + c.rb })) };
 }
