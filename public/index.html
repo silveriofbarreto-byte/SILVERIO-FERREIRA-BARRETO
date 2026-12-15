@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Provedor IA — Gestão inteligente para provedores de internet</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="login" class="login hidden">
+    <form id="form-login" class="login-card">
+      <div class="logo">⚡ Provedor<span>IA</span></div>
+      <p class="muted">Gestão completa do seu provedor, com inteligência artificial.</p>
+      <label>E-mail<input name="email" type="email" required autocomplete="username" value="admin@provedor.local"></label>
+      <label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+      <button class="btn primary" type="submit">Entrar</button>
+      <p id="login-erro" class="erro"></p>
+    </form>
+  </div>
+
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="logo">⚡ Provedor<span>IA</span></div>
+      <nav id="menu">
+        <a href="#/dashboard" data-p="dashboard">📊 Painel</a>
+        <a href="#/copiloto" data-p="copiloto">🤖 Copiloto IA</a>
+        <a href="#/inteligencia" data-p="inteligencia">🧠 Inteligência</a>
+        <a href="#/clientes" data-p="clientes">👥 Clientes</a>
+        <a href="#/rede" data-p="rede">📡 Rede / Monitoramento</a>
+        <a href="#/ordens" data-p="ordens">🛠️ Ordens de serviço</a>
+        <a href="#/estoque" data-p="estoque">📦 Estoque</a>
+        <a href="#/financeiro" data-p="financeiro">💰 Financeiro</a>
+        <a href="#/comunicacao" data-p="comunicacao">📣 Comunicação</a>
+        <a href="#/alertas" data-p="alertas">🔔 Alertas <b id="badge-alertas" class="badge hidden"></b></a>
+        <a href="#/planos" data-p="planos">📶 Planos</a>
+        <a href="#/config" data-p="config">⚙️ Configurações</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="usuario-nome"></div>
+        <div id="ia-status" class="muted small"></div>
+        <button id="btn-sair" class="btn ghost small">Sair</button>
+      </div>
+    </aside>
+    <main id="conteudo" class="conteudo"></main>
+  </div>
+
+  <div id="modal" class="modal hidden"><div class="modal-card" id="modal-card"></div></div>
+  <div id="toast" class="toast hidden"></div>
+  <div id="tip" class="tip hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
