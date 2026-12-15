@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor das RBs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap">
+<style>
+/* Régua de plantão: cada RB é uma linha com a faixa das últimas 24 h; o vermelho só aparece quando algo caiu. */
+:root{color-scheme:dark;--bg:#0a0e13;--painel:#111821;--painel2:#17202b;--ink:#e9eef5;--sub:#8794a6;--linha:#222c39;--chao:#1a2330;
+--ok:#1d7f57;--okv:#2bd98f;--mau:#ff4f5a;--medio:#f5a524;--s1:#3ea2ff;--s2:#ff8b3d;--acc:#29e0b4;--tit:'Sofia Sans Condensed','Arial Narrow',sans-serif;
+--f1:#12324a55;--f2:#0f3b3133;--hdr:#0d131bcc;--cai:#2a1418;--caibd:#5a2128;--aten:#2a1d0a;--atenbd:#6b4a12;--v1:#0f2a3a;--v2:#10202c;--vbd:#1f3d52;--mp:#13263a;--dica:#e9eef5;--dicaink:#0a0e13;--sombra:#000}
+html[data-tema=dia]{color-scheme:light;--bg:#eef2f7;--painel:#fff;--painel2:#f5f7fb;--ink:#0f1b2a;--sub:#5a6a7e;--linha:#dbe2eb;--chao:#e4e9f0;
+--ok:#29a86e;--okv:#0e9f5f;--mau:#d7303f;--medio:#c07400;--s1:#1f6fd6;--s2:#e2611a;--acc:#0aa286;--f1:#cfe3ff88;--f2:#c9f2e655;--hdr:#ffffffe6;--cai:#fff0f1;--caibd:#f3b6bd;--aten:#fff6e5;--atenbd:#f0cd8a;--v1:#e6f1ff;--v2:#f3f8ff;--vbd:#c9dcf3;--mp:#dfeafb;--dica:#0f1b2a;--dicaink:#fff;--sombra:#8fa3bd}
+html[data-tema=oceano]{--bg:#051028;--painel:#0a1a36;--painel2:#0f2447;--ink:#e8f1ff;--sub:#8ea6c8;--linha:#1a3260;--chao:#122a52;--s1:#4cc9ff;--s2:#ffb347;--acc:#4cc9ff;--okv:#3ee6a0;
+--f1:#1d4c9a66;--f2:#0c5a7a44;--hdr:#071633dd;--cai:#2a1030;--v1:#0d2d5c;--v2:#0b2148;--vbd:#21457f;--mp:#123a72}
+html[data-tema=grafite]{--bg:#111113;--painel:#1a1a1d;--painel2:#222226;--ink:#ededf0;--sub:#9a9aa3;--linha:#2e2e34;--chao:#26262b;--s1:#5aaeff;--s2:#f5b335;--acc:#f5b335;
+--f1:#3a2f1455;--f2:#1d2a3a44;--hdr:#141416dd;--v1:#26221a;--v2:#1e1e22;--vbd:#3c3524;--mp:#2a2a30}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Instrument Sans',system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+main,header{max-width:1120px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h2{font-family:var(--tit);line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,6vw,48px);font-weight:800}h2{font-size:26px;font-weight:700}h3{font-size:16px;font-weight:600;margin:0}
+p{margin:0}.sub{color:var(--sub);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;background:none;padding:0 14px;border-radius:8px}
+.b{background:var(--ink);color:var(--bg);font-weight:600}.b2{border:1px solid var(--linha)}
+input,select,textarea{min-height:44px;width:100%;border:1px solid var(--linha);border-radius:8px;background:var(--bg);padding:8px 12px}
+:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding-block:12px;border-bottom:1px solid var(--linha)}
+nav button{color:var(--sub);font-weight:500}nav button[aria-current=page]{background:var(--chao);color:var(--ink)}
+main{padding-block:24px 64px}
+.topo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:20px}
+.rb{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:8px 28px;width:100%;text-align:left;padding:18px 0;border-top:1px solid var(--linha);border-radius:0;align-items:center}
+.rb:hover .nome{text-decoration:underline}.nome{font:700 24px/1.1 var(--tit)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.st svg{width:14px;height:14px;flex:none}.fora{color:var(--mau)}
+.faixa{display:flex;gap:2px;height:26px}.faixa i{flex:1;border-radius:2px;background:var(--ok)}.faixa .f0{background:var(--mau)}.faixa .f1{background:var(--medio)}.faixa .fx{background:var(--chao)}
+.eixo{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:3px}
+.nums{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--sub)}.nums b{color:var(--ink);font-weight:600;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--linha);border-radius:8px;overflow:hidden}.seg button{border-radius:0}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.graf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 36px;margin-block:22px 36px}.graf .largo{grid-column:1/-1}
+.cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;align-items:baseline}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--sub)}.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.leg b{color:var(--ink)}
+.fig{position:relative;height:170px;margin-top:8px;touch-action:pan-y}.largo .fig{height:230px}.fig svg{position:absolute;inset:0;width:100%;height:100%}.fig text{fill:var(--sub);font-size:13px}
+.dica{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 9px;border-radius:6px;white-space:nowrap;z-index:2}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;margin-top:10px}th{font-weight:500;color:var(--sub);text-align:left;font-size:14px}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--linha);vertical-align:top}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:2px 16px;padding:12px 0;border-top:1px solid var(--linha)}
+.campos{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-top:12px}label{font-size:14px;color:var(--sub);display:block}
+.bloco{margin-top:40px}.col{max-width:680px}.col ol{padding-left:22px}.col li{margin-block:6px}
+textarea.cod{font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;height:220px;white-space:pre;background:var(--chao);margin-block:12px}
+#login{max-width:360px;margin:14vh auto 0;display:grid;gap:14px;padding-inline:16px}
+.erro{color:var(--mau);font-weight:500}.vazio{padding:28px 0;border-top:1px solid var(--linha)}
+dialog{border:1px solid var(--linha);border-radius:12px;background:var(--bg);color:var(--ink);width:min(460px,94vw);padding:22px}dialog::backdrop{background:#0008}
+dialog form,.form{display:grid;gap:14px}.lin{display:flex;flex-wrap:wrap;gap:10px;align-items:center}textarea{min-height:90px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:16px}.chk input{width:20px;min-height:20px;flex:none;margin:0}
+.chat{display:flex;flex-direction:column;gap:10px;margin-top:16px}.msg{padding:12px 14px;border-radius:14px;max-width:92%;white-space:pre-wrap;line-height:1.45;overflow-wrap:anywhere}.msg.eu{align-self:flex-end;background:#29e0b41f;border:1px solid #29e0b440}.msg.ia{align-self:flex-start;background:var(--painel,#14202b);border:1px solid var(--linha)}.msg.ia code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}.sug{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sug button{font-size:14px;min-height:36px;padding:0 12px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-top:1px solid var(--linha);align-items:center}
+.tag{font-size:13px;font-weight:600;border:1px solid currentColor;border-radius:99px;padding:1px 9px;white-space:nowrap}.mini{min-height:36px;font-size:14px;padding:0 12px}
+.mapa{position:relative;height:clamp(460px,62vh,640px);border-block:1px solid var(--linha);margin-top:8px}.mapa svg{position:absolute;inset:0;width:100%;height:100%}.mapa button{position:absolute;translate:-50% -50%;background:var(--bg);border:2px solid var(--ok);padding:8px 14px;line-height:1.2;text-align:center;font-size:14px;max-width:44vw}.mapa button b{font:700 20px/1.1 var(--tit);display:block}.mapa .cai{border-color:var(--mau)}.mapa .mat{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#tv{position:fixed;inset:0;background:#101010;color:#f4f4f1;color-scheme:dark;padding:2vw;overflow:auto;z-index:5;display:flex;flex-direction:column;gap:1.6vw}#tv .cabtv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}#tv h1{font-size:clamp(28px,3.6vw,64px)}
+.gtv{flex:1;display:grid;gap:1.2vw;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(260px,28vw)),1fr));grid-auto-rows:1fr}.ctv{background:#1f1f1d;border-radius:12px;padding:1.4vw clamp(14px,1.6vw,32px);display:flex;flex-direction:column;justify-content:space-between;gap:10px;font-size:clamp(15px,1.25vw,24px)}.ctv .nome{font-size:clamp(28px,3vw,56px)}.ctv.cai{background:#b3261e;color:#fff}.ctv .st{font-size:inherit}.ctv .num{font:700 clamp(26px,2.5vw,48px)/1 var(--tit)}
+.nums b.fora{color:var(--mau)}.ctv.cai .faixa i{background:#ffffff55}.ctv.cai .faixa .f0{background:#fff}.ctv.cai .eixo{color:#fff}.mapa button{min-width:max-content}
+.pulso{display:inline-block;width:9px;height:9px;border-radius:50%;background:light-dark(#008a17,#0aac23);margin-right:7px;animation:pl 2s infinite}.pulso.par{background:var(--medio);animation:none}@keyframes pl{50%{opacity:.25}}
+.vivo{display:flex;flex-wrap:wrap;gap:10px 34px;margin-top:12px}.vivo b{display:block;font:700 34px/1.05 var(--tit);white-space:nowrap}.vivo span{font-size:14px;color:var(--sub)}
+.spark{position:relative;display:block;height:46px;margin-top:8px}.spark svg,.viva>svg{position:absolute;inset:0;width:100%;height:100%}.ctv .spark{height:clamp(46px,6vh,90px)}
+.uso{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--linha)}.uso .barra{grid-column:1/-1}.barra{height:8px;background:var(--chao);border-radius:4px;overflow:hidden}.barra i{display:block;height:100%;background:var(--s1);border-radius:4px}
+.dif{max-height:60vh;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;margin:0;background:var(--chao);padding:10px;border-radius:8px}.dif .mais{color:light-dark(#007a14,#3fd05a)}.dif .menos{color:var(--mau)}
+
+.nota{display:flex;align-items:center;gap:14px}.nota svg{width:64px;height:64px;flex:none}.nota b{margin:0}
+.diag{border-radius:16px;padding:18px 20px;margin-top:20px;background:linear-gradient(135deg,var(--aten),var(--painel));border:1px solid var(--atenbd)}.diag.mau{background:linear-gradient(135deg,var(--cai),var(--painel));border-color:var(--caibd)}
+.diag h2{font-size:22px;display:flex;gap:10px;align-items:center}.diag h2 svg{width:20px;height:20px;flex:none;color:var(--mau)}.diag h3{margin-top:14px;font-size:17px}.diag ol{margin:6px 0 0;padding-left:22px}.diag li{margin:4px 0;color:#cdd6e2}.diag code{background:#0006;padding:1px 6px;border-radius:5px;font-size:14px}
+.metaok{color:var(--okv)}.metano{color:var(--mau)}
+#aviso{position:fixed;left:50%;bottom:20px;translate:-50%;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:92vw;z-index:9}
+@media(max-width:700px){.rb,.graf{grid-template-columns:minmax(0,1fr)}.campos{grid-template-columns:1fr}nav button{padding:0 8px;font-size:15px}.ev{grid-template-columns:minmax(0,1fr) auto}.ev .q{grid-column:1/-1}.largo .fig{height:190px}
+.pilha thead{display:none}.pilha tr{display:grid;grid-template-columns:1fr 1fr;padding-block:10px;border-bottom:1px solid var(--linha)}.pilha td{border:0;padding:2px 0;text-align:left}.pilha td.n{white-space:normal}.pilha td:first-child{grid-column:1/-1;font-weight:600}.pilha td:not(:first-child)::before{content:attr(data-l) ': ';color:var(--sub)}}
+
+/* ===== visual de central de monitoramento ===== */
+body{background:radial-gradient(1200px 600px at 85% -10%,var(--f1),transparent 60%),radial-gradient(900px 500px at -10% 110%,var(--f2),transparent 60%),var(--bg);background-attachment:fixed;min-height:100vh}
+.b{background:linear-gradient(135deg,var(--acc),#1fb7ff);color:#04201a;font-weight:700;box-shadow:0 6px 20px -8px #29e0b480}.b:hover{filter:brightness(1.08)}
+.b2{background:var(--painel2);border:1px solid var(--linha)}.b2:hover{border-color:#3a4a5e}
+input,select,textarea{background:var(--painel2);border-color:var(--linha)}input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px #29e0b433}
+:focus-visible{outline-color:var(--acc)}
+#app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+#app>header{position:sticky;top:0;height:100vh;max-width:none;margin:0;padding:22px 14px;background:var(--hdr);backdrop-filter:blur(10px);border-right:1px solid var(--linha);display:flex;flex-direction:column;gap:22px}
+.marca{display:flex;align-items:center;gap:10px;padding:0 8px}.marca svg{width:34px;height:34px;flex:none}.marca b{font:800 21px/1 var(--tit);letter-spacing:.2px}.marca small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
+nav{flex-direction:column;flex-wrap:nowrap;gap:3px;padding:0;border:0}
+nav button{display:flex;align-items:center;gap:12px;color:var(--sub);font-weight:500;text-align:left;border-radius:10px;padding:0 12px}nav button svg{width:20px;height:20px;flex:none;opacity:.85}
+nav button:hover{background:var(--painel2);color:var(--ink)}nav button[aria-current=page]{background:linear-gradient(90deg,#29e0b41f,#29e0b405);color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}nav button[aria-current=page] svg{color:var(--acc);opacity:1}
+main{max-width:1320px;width:100%;margin:0;padding:30px clamp(16px,3vw,44px) 80px}
+h1{letter-spacing:-.3px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:4px 0 22px}
+.kpi{background:linear-gradient(180deg,var(--painel2),var(--painel));border:1px solid var(--linha);border-radius:14px;padding:14px 16px}.kpi span{color:var(--sub);font-size:13px}.kpi b{display:block;font:800 34px/1.05 var(--tit);margin-top:4px;white-space:nowrap}.kpi b small{font-size:18px;color:var(--sub);font-weight:700}
+.kpi.ok b{color:var(--okv)}.kpi.mau b{color:var(--mau)}.kpi.meio b{color:var(--medio)}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr));gap:14px}
+.rb{background:linear-gradient(180deg,var(--painel2),var(--painel));border:1px solid var(--linha);border-radius:16px;padding:18px 20px 16px;position:relative;overflow:hidden;transition:transform .15s,border-color .15s;align-items:start;grid-template-columns:minmax(0,1fr)}
+.rb::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--okv)}.rb.aten::before{background:var(--medio)}.rb.cai::before{background:var(--mau)}.rb.cai{background:linear-gradient(180deg,var(--cai),var(--painel));border-color:var(--caibd)}
+.rb:hover{transform:translateY(-2px);border-color:#34465c}.rb:hover .nome{text-decoration:none}.rb .nome{font-size:26px}
+.rb .st{color:var(--okv)}.rb .st.fora{color:var(--mau)}.rb.aten .st{color:var(--medio)}
+.faixa{height:22px}.faixa i{border-radius:3px}.faixa i:not([class]),.faixa .f2{background:var(--ok)}.faixa .fx{background:var(--chao)}
+.nums{gap:6px 18px;padding-top:12px;margin-top:4px;border-top:1px solid var(--linha)}
+section.bloco,.graf>section,#vivoBox,.mapa,.item:first-child{}
+section.bloco{background:var(--painel);border:1px solid var(--linha);border-radius:16px;padding:20px 22px}
+.graf>section{background:var(--painel);border:1px solid var(--linha);border-radius:6px;padding:10px 14px 10px}
+.graf{gap:10px!important}.gp>h3{text-align:center;font-size:13px;font-weight:600;opacity:.9}.gp .fig{height:200px}.gp.largo .fig{height:260px}
+.lgt{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}.lgt th{color:var(--sub);font-weight:500;text-align:right;padding:2px 8px}.lgt td{text-align:right;padding:2px 8px;border-top:1px solid var(--linha)}.lgt td:first-child,.lgt th:first-child{text-align:left}
+.lgt i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:7px;vertical-align:middle}
+#vivoBox{background:linear-gradient(135deg,var(--v1),var(--v2) 60%,var(--painel));border:1px solid var(--vbd);border-radius:18px;padding:20px 22px}
+.vivo b{font-size:40px}.vivo div:first-child b{color:var(--s1)}.vivo div:nth-child(2) b{color:var(--s2)}
+.item,.ev,.uso{border-top-color:var(--linha)}
+.seg{background:var(--painel2)}.seg [aria-pressed=true]{background:var(--acc);color:#04201a;font-weight:700}
+.barra i{background:linear-gradient(90deg,var(--s1),var(--acc))}
+.mapa{background:radial-gradient(circle at 50% 50%,var(--mp),transparent 70%);border:1px solid var(--linha);border-radius:18px}
+.mapa button{background:var(--painel2);border-color:var(--okv);border-radius:12px;box-shadow:0 10px 30px -10px #000}.mapa .cai{border-color:var(--mau);background:var(--cai)}
+.mapa.comdisp{height:clamp(600px,82vh,900px)}.mapa .dev{z-index:2;display:flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;min-height:0;font-size:12px;font-weight:500;border:1px solid var(--linha);border-radius:999px;background:var(--painel);box-shadow:0 6px 16px -8px var(--sombra);white-space:nowrap}
+.mapa .dev .di{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--painel2);font-size:12px}.mapa .dev.cai{border-color:var(--mau);color:var(--mau)}.mapa .dev.mais{padding:3px 10px;color:var(--sub)}
+.mapa>button:not(.dev){z-index:3}
+@media(max-width:600px){.mapa .dev{display:none}.mapa.comdisp{height:clamp(460px,62vh,640px)}}.mapa .mat{background:linear-gradient(135deg,var(--acc),#1fb7ff);color:#04201a;border-color:transparent}
+dialog{background:var(--painel);border-color:#2c3a4b;border-radius:16px;box-shadow:0 30px 80px -20px var(--sombra)}dialog::backdrop{background:#02060acc;backdrop-filter:blur(3px)}
+.dica{background:var(--dica);color:var(--dicaink)}
+#aviso{background:var(--acc);color:#04201a;font-weight:600;border-radius:10px}
+.tag{border-radius:8px}
+#tv{background:radial-gradient(1200px 700px at 80% -10%,#12324a,transparent 60%),#070a0e}.ctv{background:linear-gradient(180deg,var(--painel2),var(--painel));border:1px solid var(--linha)}.ctv.cai{background:linear-gradient(180deg,#b3261e,#7d1a15)}
+#login{max-width:400px;margin:12vh auto 0;background:var(--painel);border:1px solid var(--linha);border-radius:20px;padding:30px 26px;box-shadow:0 40px 90px -30px #000}
+.pulso{background:var(--okv);box-shadow:0 0 0 0 #2bd98f88;animation:pl 2s infinite}@keyframes pl{0%{box-shadow:0 0 0 0 #2bd98f99}70%{box-shadow:0 0 0 8px #2bd98f00}100%{box-shadow:0 0 0 0 #2bd98f00}}
+/* medidores do painel ao vivo */
+.medidores{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:10px}
+.med{margin:0;background:color-mix(in srgb,var(--painel) 70%,transparent);border:1px solid var(--linha);border-radius:16px;padding:12px 10px 10px;text-align:center;position:relative}
+.med.gr{grid-column:span 2}.med svg{display:block;width:100%;height:auto;overflow:visible}
+.med figcaption{color:var(--sub);font-size:13px;margin-top:2px}.med .vt{font:800 30px/1 var(--tit);fill:var(--ink)}.med .ut{font-size:12px;fill:var(--sub)}.med .tk{font-size:10px;fill:var(--sub)}
+.med .agulha{transition:transform 1.1s cubic-bezier(.2,.9,.3,1.2);transform-box:view-box}.med .arcv{transition:stroke-dasharray 1.1s ease,stroke .5s}.med .merc{transition:y 1.1s ease,height 1.1s ease}
+.med .arcv,.med .merc{filter:drop-shadow(0 0 6px color-mix(in srgb,currentColor 55%,transparent))}
+@media(max-width:560px){.medidores{grid-template-columns:repeat(2,minmax(0,1fr))}.med.gr{grid-column:span 1}.med .vt{font-size:24px}}
+/* painel NOC, no estilo das centrais de monitoramento */
+.noc{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.tl{margin:0;background:var(--painel);border:1px solid var(--linha);border-radius:6px;padding:8px 10px 10px;display:flex;flex-direction:column;min-height:150px;position:relative;overflow:hidden}
+.tl>figcaption{text-align:center;font-size:12.5px;font-weight:600;color:var(--ink);opacity:.85;margin-bottom:4px}
+.tl.s2{grid-column:span 2}.tl.s3{grid-column:span 3}.tl.s4{grid-column:span 4}.tl.s6{grid-column:1/-1}
+.tl .meio{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.tl .gg{width:100%;max-width:190px;margin:auto;display:block}.tl .gg .gv{font:700 25px/1 'Instrument Sans',system-ui,sans-serif}.tl .gg .gs{font-size:11px;fill:var(--sub)}
+.tl .gg .arcv{transition:stroke-dasharray 1s ease,stroke .5s}
+.big{font:700 clamp(34px,4.6vw,58px)/1 'Instrument Sans',system-ui,sans-serif;letter-spacing:-1px}.big small{font-size:.5em;letter-spacing:0}
+.laranja{color:#ff9830}.verde{color:#73bf69}.verm{color:#f2495c}.cinza{color:var(--sub)}
+.relo b{display:block;font:500 26px/1.2 'Instrument Sans',system-ui,sans-serif}.relo span{color:var(--sub);font-size:14px}
+.barras{display:flex;align-items:flex-end;gap:2px;height:46px;width:100%;margin-top:8px}.barras i{flex:1;background:#ff9830;border-radius:1px 1px 0 0;min-height:2px;opacity:.85}
+.porta-st{font:800 clamp(28px,2.9vw,44px)/1 'Instrument Sans',system-ui,sans-serif}.porta-st+small{color:var(--sub);font-size:12px;margin-top:6px}
+.tl .med{border:0;background:none;padding:0}.tl .med svg{max-width:300px;margin:auto}.tl #figVivo{margin:0}
+@media(max-width:1100px){.noc{grid-template-columns:repeat(4,minmax(0,1fr))}.tl.s6{grid-column:1/-1}}
+@media(max-width:640px){.noc{grid-template-columns:repeat(2,minmax(0,1fr))}.tl.s3,.tl.s4{grid-column:1/-1}.tl{min-height:130px}.tl .gg .gv{font-size:24px}}
+/* estilo neon: brilho nas linhas, quadros com borda acesa */
+:root{--nbg1:#120f33;--nbg2:#080a17;--nbd:#2c2775;--nglow:#7c4dff55;--ntit:#b9a6ff}
+html[data-tema=dia]{--nbg1:#f3f0ff;--nbg2:#ffffff;--nbd:#d6cffb;--nglow:#7c4dff22;--ntit:#5b3fd1}
+html[data-tema=oceano]{--nbg1:#0b2450;--nbg2:#06122b;--nbd:#1d4b8f;--nglow:#00c8ff44;--ntit:#8fd8ff}
+html[data-tema=grafite]{--nbg1:#2a2216;--nbg2:#121214;--nbd:#4a3b1f;--nglow:#f5b33544;--ntit:#ffd27a}
+.tl,.graf>section,.gbar{background:radial-gradient(130% 120% at 0% 0%,var(--nbg1),var(--nbg2) 65%)!important;border:1px solid var(--nbd)!important;border-radius:12px!important;box-shadow:0 0 26px -12px var(--nglow),inset 0 1px 0 #ffffff0d}
+.tl>figcaption,.gp>h3{color:var(--ntit);text-transform:uppercase;letter-spacing:.6px;font-size:11.5px!important}
+.big.laranja{color:#ffb020;text-shadow:0 0 14px #ffb02099}.porta-st.verde{color:#2bff9a;text-shadow:0 0 16px #2bff9a88}.porta-st.verm{color:#ff3b5c;text-shadow:0 0 16px #ff3b5c99}
+.tl .gg .arcv{filter:drop-shadow(0 0 5px currentColor)}.tl .gg .gv{filter:drop-shadow(0 0 6px currentColor)}
+.barras i{background:linear-gradient(180deg,#ffd166,#ff6b2c)!important;box-shadow:0 0 6px #ff9a3c88}
+.desenha{stroke-dasharray:1;stroke-dashoffset:1;animation:desenha 1.4s ease-out forwards}@keyframes desenha{to{stroke-dashoffset:0}}
+.lgt i{box-shadow:0 0 6px currentColor}
+@media(prefers-reduced-motion:reduce){.desenha{stroke-dashoffset:0;animation:none}}
+/* barra do dashboard, como no Grafana */
+.gbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:6px;padding:8px 12px}
+.gpath{display:flex;align-items:center;gap:8px;font-size:15px;margin-right:auto}.gsel{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--sub)}.gsel select{min-height:36px;padding:0 10px;margin:0;width:auto}
+.gbar .seg button{min-height:34px;font-size:13px}.gsel2{font-size:12px}
+.tl.todas{min-height:118px;cursor:pointer;color:inherit;font:inherit;text-align:center;align-items:stretch}.tl.todas .cap{font-size:12px;font-weight:600;opacity:.8}.tl.todas .nmrb{font-size:15px;font-weight:600;margin-bottom:2px}.tl.todas small{color:var(--sub);font-size:11.5px;margin-top:4px}
+.tl.todas.sel{outline:2px solid var(--acc);outline-offset:-2px}.tl.todas:hover{border-color:var(--sub)}
+.dtit{margin:18px 0 0;font-size:24px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.dtit .st{font:500 15px 'Instrument Sans',system-ui,sans-serif}
+#vivoBox.dashbox{background:none;border:0;padding:0;margin-top:0}
+/* painel frontal das portas, como a frente da RB */
+.frente{display:flex;flex-wrap:wrap;gap:8px;padding:16px;margin:14px 0 6px;border-radius:14px;background:linear-gradient(180deg,#2b3542,#1a212b);border:1px solid #3a4655;box-shadow:inset 0 2px 0 #ffffff14,0 10px 24px -14px #000}
+.rj{width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#c9d3df}.rj .boca{width:44px;height:34px;border-radius:4px;background:#0b0f14;border:2px solid #4b5868;position:relative;clip-path:polygon(0 0,100% 0,100% 72%,78% 72%,78% 100%,22% 100%,22% 72%,0 72%)}
+.rj .led{width:10px;height:10px;border-radius:50%;background:#3b444f;box-shadow:inset 0 1px 2px #000}.rj.on .led{background:#2bd98f;box-shadow:0 0 8px #2bd98f}.rj.sem .led{background:#ff4f5a;box-shadow:0 0 6px #ff4f5a88}.rj.off .boca{opacity:.45}
+.rj.on .boca{border-color:#2bd98f88}.rj small{font-size:11px;line-height:1.2;text-align:center;overflow-wrap:anywhere}.rj.sfp .boca{width:50px;height:20px;clip-path:none;border-radius:2px}
+.reg td{vertical-align:top}.chip.on{background:var(--painel)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.acoes .perigo{border-color:color-mix(in srgb,var(--mau) 55%,transparent);color:var(--mau)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--painel2);border:1px solid var(--linha);font-size:13px}.chip i{width:8px;height:8px;border-radius:50%;background:var(--sub)}.chip.on i{background:var(--okv)}.chip.cai i{background:var(--mau)}
+.acesso{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:10px 0;border-top:1px solid var(--linha)}.acesso .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--painel2);grid-row:span 2}.acesso.mau .ic{background:color-mix(in srgb,var(--mau) 18%,transparent);color:var(--mau)}
+.temas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.temas label{display:block;border:2px solid var(--linha);border-radius:14px;padding:10px;cursor:pointer}.temas input{position:absolute;opacity:0}.temas label:has(input:checked){border-color:var(--acc)}.temas .am{display:block;height:46px;border-radius:9px;margin-bottom:6px}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}
+#app>header{height:auto;flex-direction:column;gap:10px;padding:12px 12px 8px;border-right:0;border-bottom:1px solid var(--linha);z-index:4}
+nav{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:4px;margin-inline:-12px;padding-inline:12px}nav::-webkit-scrollbar{display:none}
+nav button{flex:none;flex-direction:column;gap:3px;justify-content:center;min-width:72px;min-height:56px;padding:6px 8px;font-size:12px;text-align:center}nav button[aria-current=page]{box-shadow:inset 0 -3px 0 var(--acc);background:#29e0b414}
+main{padding-top:20px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.nota{grid-column:1/-1}.kpi b{font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<!--DEMO-->
+<form id="login" hidden>
+  <div class="marca"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#122431"/><path d="M5 18h6l3-7 5 13 3-6h7" fill="none" stroke="#29e0b4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b style="font-size:26px">Monitor das RBs</b><small>Central da rede</small></span></div>
+  <h1 style="font-size:30px;margin-top:8px">Entrar</h1>
+  <label>Usuário<input id="usuario" autocomplete="username" autocapitalize="none" required></label>
+  <label>Senha<input id="senha" type="password" autocomplete="current-password" required></label>
+  <button class="b" id="entrar">Entrar</button>
+  <p class="erro" id="erroLogin" role="alert"></p>
+  <div class="lin"><button type="button" class="b2" data-a="cadastro">Fazer cadastro</button><button type="button" data-a="esqueci">Esqueci a senha</button></div>
+</form>
+<div id="app" hidden>
+  <header><div class="marca"><svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#122431"/><path d="M5 18h6l3-7 5 13 3-6h7" fill="none" stroke="#29e0b4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Monitor das RBs</b><small>Central da rede</small></span></div><nav aria-label="Telas">
+    <button data-t="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/></svg>Dashboard</button><button data-t="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Painel</button><button data-t="visao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M3 21h18"/></svg>Visão geral</button><button data-t="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.5 6.5l3.7 3.7M17.5 6.5l-3.7 3.7M6.5 17.5l3.7-3.7M17.5 17.5l-3.7-3.7"/></svg>Mapa</button><button data-t="quedas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.5"/></svg>Quedas</button><button data-t="registro" data-papel="tecnico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h6M9 13h7M9 17h5"/></svg>Registro</button><button data-t="busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Buscar</button><button data-t="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Assistente IA</button><button data-t="relatorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13v4M12 10v7M15 14v3"/></svg>Relatório</button><button data-t="codigo" data-papel="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Adicionar RB</button><button data-t="config" data-papel="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Configurações</button><button data-t="tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Modo TV</button><button data-a="tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-1.7-1.3-2-2.5-2H16a2 2 0 0 1-2-2V6.5C14 5 13.5 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7.5" r="1.2"/><circle cx="8.5" cy="16" r="1.2"/></svg>Cores</button>
+  </nav></header>
+  <main id="tela"></main>
+</div>
+<div id="tv" hidden></div>
+<dialog id="dlg"><form method="dialog" novalidate></form></dialog>
+<div id="aviso" role="status" hidden></div>
+<script>
+{
+const TEMAS = [['noite', 'Noite', 'linear-gradient(135deg,#0a0e13,#17202b 60%,#29e0b4)'], ['dia', 'Dia (claro)', 'linear-gradient(135deg,#eef2f7,#fff 60%,#1f6fd6)'], ['oceano', 'Oceano', 'linear-gradient(135deg,#051028,#0f2447 60%,#4cc9ff)'], ['grafite', 'Grafite', 'linear-gradient(135deg,#111113,#222226 60%,#f5b335)']];
+const usarTema = t => { if (!TEMAS.some(k => k[0] === t)) t = 'noite'; if (t === 'noite') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t; };
+try { usarTema(localStorage.getItem('monitor-tema')); } catch (x) {}
+const $ = s => document.querySelector(s), tela = $('#tela');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mem = { ler(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }, por(k,v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e) {} } };
+let sessao = mem.ler('rb_sessao'), aba = 'dash', aberta = null, periodo = '24h', dados = null, pedido = 0, portasTodas = false, sub = null, eu = { papel: 'ver' }, vigiar = null, alvoVig = null;
+const NIVEL = { ver: 1, tecnico: 2, admin: 3 }, pode = p => NIVEL[eu.papel] >= NIVEL[p];
+const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+const chamar = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+async function api(acao, d) {
+  try { return await chamar('api', sessao, acao, d || {}); }
+  catch (e) { if (/SESSAO/.test(e.message)) { sessao = null; mem.por('rb_sessao', null); pedirLogin(); } throw e; }
+}
+function pedirLogin() { pararTV(); $('#app').hidden = true; $('#login').hidden = false; $('#usuario').value = mem.ler('rb_usuario') || ''; ($('#usuario').value ? $('#senha') : $('#usuario')).focus(); }
+function avisar(t) { const a = $('#aviso'); a.textContent = t; a.hidden = false; clearTimeout(avisar.t); avisar.t = setTimeout(() => { a.hidden = true; }, 3500); }
+const erroCurto = e => { if (!/SESSAO/.test(e && e.message)) avisar(limpaErro(e)); };
+/** Janela com formulário. Com "fazer", só fecha quando der certo, e o erro aparece nela mesma. */
+function perguntar(titulo, campos, ok, fazer) {
+  return new Promise(res => {
+    const d = $('#dlg'), f = d.querySelector('form');
+    f.innerHTML = `<h2>${esc(titulo)}</h2>${campos}<p class="erro" role="alert" hidden></p><div class="lin"><button class="b" value="ok">${esc(ok || 'Salvar')}</button><button class="b2" value="" type="button">Cancelar</button></div>`;
+    const [sim, nao] = f.querySelectorAll('.lin:last-child button'); let r = null;
+    nao.onclick = () => d.close(); d.onclose = () => res(r);
+    f.onsubmit = async e => {
+      e.preventDefault(); const v = Object.fromEntries(new FormData(f)), er = f.querySelector('.erro');
+      if (fazer) { sim.disabled = true; er.hidden = true; try { await fazer(v); } catch (x) { er.textContent = limpaErro(x); er.hidden = false; sim.disabled = false; return; } }
+      r = v; d.close();
+    };
+    d.showModal();
+  });
+}
+const limpaErro = e => String(e && e.message || e).replace(/^(Exception|Error): /, '');
+
+/* ---------- formatos ---------- */
+const vazio = v => v === '' || v == null;
+const nf = (v, c = 0) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: c });
+const vel = v => vazio(v) ? '–' : v >= 1e9 ? nf(v/1e9, 1) + ' Gb/s' : v >= 1e6 ? nf(v/1e6, v < 1e7 ? 1 : 0) + ' Mb/s' : nf(v/1e3) + ' kb/s';
+const un = u => v => vazio(v) ? '–' : nf(v, v < 10 ? 1 : 0) + u;
+const dur = m => { m = Math.round(m); if (m < 60) return m + ' min'; const d = Math.floor(m/1440), h = Math.floor(m%1440/60); return d ? d + (d > 1 ? ' dias ' : ' dia ') + h + ' h' : h + ' h ' + (m%60 ? m%60 + ' min' : ''); };
+const hora = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dia = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const ICO = { ok: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3.2 3.2L12 3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>', mau: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2.4"/></svg>' };
+const estado = r => r.online ? `<span class="st">${ICO.ok}Funcionando</span>` : `<span class="st fora">${ICO.mau}Fora há ${dur((dados.agora - r.ultimo)/6e4)}</span>`;
+const faixa = r => `<div><div class="faixa" role="img" aria-label="Últimas 24 horas de ${esc(r.nome)}">${r.faixa.map((f, i) => { const t = dados.agora - (48 - i)*18e5; return `<i class="${f === -1 ? 'fx' : 'f' + f}" title="${hora(t)}: ${f === -1 ? 'sem dados' : ['fora','falhou em parte','funcionando'][f]}"></i>`; }).join('')}</div><div class="eixo"><span>24 h atrás</span><span>agora</span></div></div>`;
+
+/* ---------- gráfico de linhas ---------- */
+const obs = new ResizeObserver(l => l.forEach(e => e.target._d && e.target._d()));
+/** Curva suave que não passa do valor real (monotônica) */
+function curva(p) {
+  const n = p.length, f = v => v.toFixed(1); if (n < 3) return p.map((q, i) => (i ? 'L' : 'M') + f(q[0]) + ' ' + f(q[1])).join('');
+  const m = [], t = []; for (let i = 0; i < n - 1; i++) m[i] = (p[i + 1][1] - p[i][1])/((p[i + 1][0] - p[i][0]) || 1);
+  t[0] = m[0]; t[n - 1] = m[n - 2]; for (let i = 1; i < n - 1; i++) t[i] = m[i - 1]*m[i] <= 0 ? 0 : 2/(1/m[i - 1] + 1/m[i]);
+  let d = 'M' + f(p[0][0]) + ' ' + f(p[0][1]);
+  for (let i = 0; i < n - 1; i++) { const h = (p[i + 1][0] - p[i][0])/3; d += `C${f(p[i][0] + h)} ${f(p[i][1] + t[i]*h)} ${f(p[i + 1][0] - h)} ${f(p[i + 1][1] - t[i + 1]*h)} ${f(p[i + 1][0])} ${f(p[i + 1][1])}`; }
+  return d;
+}
+const GF = { verde: '#00f0ff', amarelo: '#ff3df2', azul: '#4d8bff', laranja: '#ffb020', vermelho: '#ff3b5c', roxo: '#b36bff', ciano: '#00f0ff' };
+const NEON = id => `<defs><filter id="${id}" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+function grafico(el, h, series, fmt, teto, curto, lim) {
+  const svg = el.querySelector('svg'), dica = el.querySelector('.dica');
+  const maior = Math.max(...series.flatMap(s => s.v.filter(v => v != null)), 0);
+  let max = teto || 1;
+  if (!teto) { const p = 10 ** Math.floor(Math.log10(maior || 1)); max = [1, 2, 3, 4, 5, 6, 8, 10].map(k => k*p).find(k => k >= maior) || 10*p; }
+  let W, H, E = 62, B = 24, x, y;
+  const quando = i => { const t = h.t0 + (i + .5)*h.passo; if (curto) return new Date(t).toLocaleTimeString('pt-BR'); return periodo === '24h' ? hora(t) : dia(t) + (periodo === '7d' ? ' ' + hora(t) : ''); };
+  el._d = () => {
+    W = el.clientWidth; H = el.clientHeight; if (!W) return;
+    x = i => E + (W - E - 6)*i/(h.n - 1); y = v => 8 + (H - B - 8)*(1 - Math.min(v, max)/max);
+    let o = '';
+    // trechos sem leitura = RB fora do ar
+    const tem = h.cpu.map(v => v != null), ini = tem.indexOf(true);
+    for (let i = Math.max(ini, 0); ini >= 0 && i < h.n; i++) if (!tem[i]) { let j = i; while (j < h.n && !tem[j]) j++; if (j < h.n || j - i > 1) o += `<rect x="${x(i - .5)}" y="8" width="${Math.max(2, x(Math.min(j, h.n - 1)) - x(i) )}" height="${H - B - 8}" fill="var(--mau)" opacity=".16"/>`; i = j; }
+    [0, .25, .5, .75, 1].forEach(f => { o += `<line x1="${E}" x2="${W - 6}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="var(--linha)" ${f ? 'stroke-dasharray="2 4"' : ''}/><text x="${E - 8}" y="${y(max*f) + 4}" text-anchor="end">${f ? fmt(max*f) : '0'}</text>`; });
+    const q = W < 420 ? 3 : 6;
+    for (let k = 0; k <= q; k++) { const i = Math.round((h.n - 1)*k/q); o += `<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${H - B}" stroke="var(--linha)" stroke-dasharray="2 4" opacity=".7"/>`; }
+    for (let k = 0; k <= q; k++) { const i = Math.round((h.n - 1)*k/q), t = h.t0 + i*h.passo; o += `<text x="${x(i)}" y="${H - 4}" text-anchor="${k === 0 ? 'start' : k === q ? 'end' : 'middle'}">${curto || periodo === '24h' ? hora(t) : dia(t)}</text>`; }
+    const gu = 'ga' + (++gid);
+    if (lim && lim < max) o += `<line x1="${E}" x2="${W - 6}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--mau)" stroke-dasharray="5 5" opacity=".8"/><text x="${W - 8}" y="${y(lim) - 5}" text-anchor="end" style="fill:var(--mau)">limite ${fmt(lim)}</text>`;
+    const passoM = Math.max(1, Math.ceil(h.n/(W < 500 ? 8 : 14)));
+    series.forEach((s, k) => {
+      const segs = []; let cur = null;
+      s.v.forEach((v, i) => { if (v == null) { cur = null; return; } if (!cur) segs.push(cur = []); cur.push([x(i), y(Math.min(v, max)), i]); });
+      let linha = '', area = '', pontos = '';
+      segs.forEach(sg => { const c = curva(sg); linha += c; area += c + `L${sg[sg.length - 1][0].toFixed(1)} ${y(0).toFixed(1)}L${sg[0][0].toFixed(1)} ${y(0).toFixed(1)}Z`;
+        sg.forEach((q, j) => { if (q[2] % passoM === 0 || j === sg.length - 1 || sg.length === 1) pontos += j === sg.length - 1 ? `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="5" fill="#fff" stroke="${s.c}" stroke-width="3" filter="url(#${gu}n${k})"><animate attributeName="r" values="4;8;4" dur="1.6s" repeatCount="indefinite"/></circle>` : `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" fill="${s.c}" opacity=".9"/>`; }); });
+      o += `<defs><linearGradient id="${gu}${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${s.c};stop-opacity:${series.length > 1 ? .38 : .5}"/><stop offset="1" style="stop-color:${s.c};stop-opacity:.02"/></linearGradient></defs><path d="${area}" fill="url(#${gu}${k})"/>`
+        + NEON(gu + 'n' + k) + `<path class="desenha" pathLength="1" d="${linha}" fill="none" stroke="${s.c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" filter="url(#${gu}n${k})"/>` + pontos;
+    });
+    svg.innerHTML = o + '<g></g>';
+  };
+  el._d(); obs.observe(el);
+  const mover = e => {
+    const i = Math.max(0, Math.min(h.n - 1, Math.round((e.clientX - el.getBoundingClientRect().left - E)/(W - E - 6)*(h.n - 1)))), g = svg.querySelector('g');
+    g.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${H - B}" stroke="var(--sub)"/>` + series.filter(s => s.v[i] != null).map(s => `<circle cx="${x(i)}" cy="${y(s.v[i])}" r="4.5" fill="${s.c}" stroke="var(--bg)" stroke-width="2"/>`).join('');
+    dica.innerHTML = quando(i) + series.map(s => `<br>${series.length > 1 ? s.n + ': ' : ''}<b>${s.v[i] == null ? 'sem leitura' : fmt(s.v[i])}</b>`).join('');
+    dica.hidden = false; dica.style.left = Math.max(0, Math.min(W - dica.offsetWidth, x(i) + (x(i) > W/2 ? -dica.offsetWidth - 10 : 10))) + 'px';
+  };
+  el.onpointermove = el.onpointerdown = mover;
+  el.onpointerleave = () => { dica.hidden = true; const g = svg.querySelector('g'); if (g) g.innerHTML = ''; };
+}
+
+/* ---------- telas ---------- */
+async function abrir(semLimpar) {
+  const n = ++pedido;
+  document.querySelectorAll('nav button').forEach(b => b.dataset.t === aba ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (!semLimpar) tela.innerHTML = '<p class="sub" role="status">Carregando…</p>';
+  try {
+    const f = { dash: telaDash, painel: aberta ? (sub ? telaAparelhos : telaRB) : telaPainel, visao: telaVisao, busca: telaBusca, ia: telaIA, registro: telaRegistro, mapa: telaMapa, config: telaConfig, tv: telaTV, quedas: telaQuedas, relatorio: telaRelatorio, codigo: telaCodigo }[aba];
+    const pronto = await f(); if (n === pedido) { pronto(); if (vivo) pintarSparks(); }
+  } catch (e) { if (n === pedido && sessao) { if (semLimpar) avisar('Não consegui atualizar. Vou tentar de novo.'); else tela.innerHTML = `<p class="erro" role="alert">${esc(limpaErro(e))}</p><button class="b2" data-a="recarregar" style="margin-top:12px">Tentar de novo</button>`; } }
+}
+
+/* ---------- gráfico que anda sozinho ---------- */
+let difRelogio = 0;
+const JANELA = 6e5, agoraVivo = () => Date.now() + difRelogio;
+function linhaViva(el, pts, cheio) { if (!el) return; el._pts = pts || []; el._cheio = cheio; el.classList.add('viva');
+  if (cheio && !el._ev) { el._ev = 1; el.onpointermove = el.onpointerdown = e => { el._mx = e.clientX - el.getBoundingClientRect().left; desenhaViva(el); }; el.onpointerleave = () => { el._mx = null; desenhaViva(el); }; }
+  desenhaViva(el); }
+function desenhaViva(el) {
+  const svg = el.querySelector('svg'), W = el.clientWidth, H = el.clientHeight, c = el._cheio, fim = agoraVivo(), ini = fim - JANELA;
+  if (!W || !svg) return;
+  const pts = (el._pts || []).filter(p => p[0] >= ini - 3e4), E = c ? 62 : 0, B = c ? 24 : 3, T = c ? 8 : 3;
+  const mx = Math.max(1, ...pts.map(p => Math.max(p[1], p[2]))), pw = 10 ** Math.floor(Math.log10(mx)), max = [1, 2, 3, 4, 5, 6, 8, 10].map(k => k*pw).find(k => k >= mx);
+  const x = t => Math.max(E, E + (W - E - 6)*(t - ini)/JANELA), y = v => T + (H - B - T)*(1 - v/max);
+  let o = '';
+  if (c) {
+    [0, .5, 1].forEach(f => { o += `<line x1="${E}" x2="${W - 6}" y1="${y(max*f)}" y2="${y(max*f)}" stroke="var(--linha)"/><text x="${E - 8}" y="${y(max*f) + 4}" text-anchor="end">${f ? vel(max*f) : '0'}</text>`; });
+    o += `<text x="${E}" y="${H - 4}">10 min atrás</text><text x="${(E + W)/2}" y="${H - 4}" text-anchor="middle">5 min</text><text x="${W - 6}" y="${H - 4}" text-anchor="end">agora</text>`;
+  }
+  [[1, GF.verde], [2, GF.amarelo]].forEach(([k, cor]) => {
+    const segs = []; let cur = null; pts.forEach((p, i) => { if (!cur || p[0] - pts[i - 1][0] > 45e3) segs.push(cur = []); cur.push([x(p[0]), y(p[k])]); });
+    if (!segs.length) return;
+    let linha = '', area = ''; segs.forEach(sg => { const c = curva(sg); linha += c; area += c + `L${sg[sg.length - 1][0].toFixed(1)} ${y(0).toFixed(1)}L${sg[0][0].toFixed(1)} ${y(0).toFixed(1)}Z`; });
+    if (c) o += `<defs><linearGradient id="lv${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cor};stop-opacity:.45"/><stop offset="1" style="stop-color:${cor};stop-opacity:.02"/></linearGradient></defs><path d="${area}" fill="url(#lv${k})"/>`;
+    const u = pts[pts.length - 1]; o += (c ? NEON('lvn' + k) : '') + `<path d="${linha}" fill="none" stroke="${cor}" stroke-width="${c ? 2.6 : 1.8}" stroke-linejoin="round" ${c ? `filter="url(#lvn${k})"` : ''}/>`;
+    if (c) segs.forEach(sg => sg.forEach((q, j) => { if (j % 6 === 0) o += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.8" fill="${cor}" stroke="var(--painel)" stroke-width="1.2"/>`; }));
+    o += c ? `<circle cx="${x(u[0])}" cy="${y(u[k])}" r="5" fill="#fff" stroke="${cor}" stroke-width="3" filter="url(#lvn${k})"/>` : `<circle cx="${x(u[0])}" cy="${y(u[k])}" r="2.6" fill="${cor}"/>`;
+  });
+  const dica = el.querySelector('.dica');
+  if (c && dica) {
+    if (el._mx != null && pts.length) {
+      const p = pts.reduce((a, b) => Math.abs(x(b[0]) - el._mx) < Math.abs(x(a[0]) - el._mx) ? b : a), px = x(p[0]);
+      o += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" stroke="var(--sub)"/>`;
+      dica.innerHTML = `${new Date(p[0] - difRelogio).toLocaleTimeString('pt-BR')}<br>Download: <b>${vel(p[1])}</b><br>Upload: <b>${vel(p[2])}</b>`; dica.hidden = false;
+      dica.style.left = Math.max(0, Math.min(W - dica.offsetWidth, px + (px > W/2 ? -dica.offsetWidth - 10 : 10))) + 'px';
+    } else dica.hidden = true;
+  }
+  svg.innerHTML = o;
+}
+setInterval(() => { if (!document.hidden) document.querySelectorAll('.viva').forEach(desenhaViva); }, 1000);
+const spark = x => { const v = vivo && vivo.rbs[x.id]; return x.online && v && v.s && v.s.length > 1 ? `<span class="spark" data-sp="${esc(x.id)}" role="img" aria-label="Download dos últimos 10 minutos"><svg></svg></span>` : ''; };
+const pintarSparks = () => tela.parentNode.parentNode.querySelectorAll('[data-sp]').forEach(e => linhaViva(e, (vivo.rbs[e.dataset.sp] || {}).s, false));
+
+/* ---------- ao vivo: a cada 5 segundos ---------- */
+let vivo = null, soMesclar = false, puxando = false;
+const selo = () => { const ok = vivo && Object.values(vivo.rbs).some(v => v.portas && vivo.agora - v.t < 9e4); return `<span class="${ok ? 'pulso' : 'pulso par'}"></span><span data-selo>${ok ? 'Ao vivo' : 'Sem dados ao vivo'}, atualizado às ${new Date((vivo || dados || { agora: Date.now() }).agora).toLocaleTimeString('pt-BR')}</span>`; };
+function mesclar(r) {
+  if (!vivo) return r;
+  if (vivo.agora > r.agora) r.agora = vivo.agora;
+  r.rbs.forEach(x => {
+    const v = vivo.rbs[x.id]; if (!v || !v.t) return;
+    x.ultimo = Math.max(x.ultimo, v.t); x.online = r.agora - x.ultimo <= vivo.limite;
+    if (!v.portas || vivo.agora - v.t > vivo.limite) return;
+    x.up = v.up; if (!vazio(v.cpu)) x.cpu = v.cpu; if (!vazio(v.lat)) x.lat = v.lat;
+    const m = new Map(v.portas.map(p => [p[0], p]));
+    x.portas.forEach(p => { const n = m.get(p.nome); if (n) { p.ativa = n[1]; p.desligada = n[2]; if (n[3] != null) { p.down = n[3]; p.up = n[4]; } } });
+    const w = x.portas.find(p => p.nome === (x.wan || x.auto)); if (w && w.down != null) { x.down = w.down; x.sobe = w.up; }
+  });
+  return r;
+}
+async function puxar() {
+  if (puxando || !sessao || !dados || document.hidden || $('#dlg').open || sub || !/painel|mapa|tv|dash/.test(aba)) return;
+  puxando = true; const a0 = aba, id = aberta;
+  try {
+    vivo = await api('aovivo', { ids: dados.rbs.map(x => x.id), wan: Object.fromEntries(dados.rbs.map(x => [x.id, x.wan || x.auto])) }); difRelogio = vivo.agora - Date.now(); mesclar(dados);
+    if (a0 !== aba || id !== aberta || sub) return;
+    if (id) pintarVivo(); else if (aba === 'mapa' && mapaCidade) {} else if (!tela.querySelector('[aria-pressed] :focus')) { const f = document.activeElement && document.activeElement.dataset.rb; soMesclar = true; await abrir(true); if (f) { const b = tela.querySelector(`[data-rb="${CSS.escape(f)}"]`); if (b) b.focus({ preventScroll: true }); } }
+  } catch (e) {} finally { puxando = false; soMesclar = false; }
+}
+function pintarVivo() {
+  const x = dados && dados.rbs.find(k => k.id === aberta), cx = $('#vivo'); if (!x || !cx) return;
+  const v = vivo && vivo.rbs[x.id], tem = v && v.portas && x.online;
+  if ($('#diag')) $('#diag').innerHTML = htmlDiag(x);
+  $('#seloRB').innerHTML = selo(); $('#estRB').innerHTML = estado(x); $('#plano').innerHTML = htmlPlano(x);
+  cx.hidden = !!tem; cx.innerHTML = tem ? '' : `<p class="sub">${x.online ? 'Esta RB ainda não manda dados ao vivo. Cole nela o código novo, em Adicionar RB.' : 'A RB está fora do ar. Os medidores mostram zero até ela voltar.'}</p>`;
+  medir(x.id, x.online ? x : { id: x.id, link: x.link, online: false });
+  x.portas.forEach(p => { const e = tela.querySelector(`[data-fp="${CSS.escape(p.nome)}"]`); if (e) { e.className = 'rj ' + (p.desligada ? 'off' : p.ativa ? 'on' : 'sem') + (/sfp/.test(p.nome) ? ' sfp' : ''); e.title = p.nome + ': ' + (p.desligada ? 'desativada' : p.ativa ? 'ligada · entrando ' + vel(p.down) + ' · saindo ' + vel(p.up) : 'sem cabo'); }
+    const c = tela.querySelector(`[data-fc="${CSS.escape(p.nome)}"]`); if (c) c.className = 'chip ' + (p.desligada ? '' : p.ativa ? 'on' : p.tunel ? 'cai' : ''); });
+  const fg = $('#figVivo'); fg.hidden = !tem || !v.s || v.s.length < 2; const tv = $('#tVivo'); if (tv) tv.hidden = fg.hidden;
+  if (!fg.hidden) linhaViva(fg.querySelector('.fig'), v.s, true);
+  x.portas.forEach(p => { const l = tela.querySelector(`tr[data-porta="${CSS.escape(p.nome)}"]`); if (l) { l.cells[1].innerHTML = sit(p); l.cells[2].textContent = vel(p.down); l.cells[3].textContent = vel(p.up); } });
+}
+/* ---------- medidores: velocímetro, termômetro e anéis ---------- */
+const P = (cx, cy, r, a) => [cx + r*Math.sin(a*Math.PI/180), cy - r*Math.cos(a*Math.PI/180)];
+const arco = (cx, cy, r, a0, a1) => { const [x0, y0] = P(cx, cy, r, a0), [x1, y1] = P(cx, cy, r, a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+const LIM = { cpu: 90, mem: 90, temp: 70, lat: 150, perda: 30 };
+const corNivel = (v, lim) => vazio(v) ? 'var(--sub)' : v >= lim ? 'var(--mau)' : v >= lim*.75 ? 'var(--medio)' : 'var(--okv)';
+let gid = 0;
+function velocimetro(id, titulo, cor) {
+  const g = 'vg' + (++gid); let t = '';
+  for (let k = 0; k <= 40; k++) { const a = -120 + k*6, [x0, y0] = P(100, 100, 86, a), [x1, y1] = P(100, 100, k % 10 ? 81 : 76, a); t += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="var(--sub)" stroke-width="${k % 10 ? 1 : 2}" opacity="${k % 10 ? .45 : .9}"/>`; }
+  return `<figure class="med gr" id="${id}"><svg viewBox="0 0 200 162" role="img" aria-label="${titulo}"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" style="stop-color:${cor[0]}"/><stop offset="1" style="stop-color:${cor[1]}"/></linearGradient></defs>
+    <path d="${arco(100, 100, 70, -120, 120)}" fill="none" stroke="var(--chao)" stroke-width="13" stroke-linecap="round"/>
+    <path class="arcv" d="${arco(100, 100, 70, -120, 120)}" pathLength="100" fill="none" stroke="url(#${g})" stroke-width="13" stroke-linecap="round" stroke-dasharray="0 100" style="color:${cor[1]}"/>${t}
+    ${[0, 1, 2, 3, 4].map(k => { const [x, y] = P(100, 100, 98, -120 + k*60); return `<text class="tk" data-tk="${k}" x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle"></text>`; }).join('')}
+    <g class="agulha" style="transform-origin:100px 100px;transform:rotate(-120deg)"><path d="M97.5 100 L100 46 L102.5 100 Z" fill="${cor[1]}"/></g><circle cx="100" cy="100" r="6" fill="var(--painel2)" stroke="${cor[1]}" stroke-width="3"/>
+    <text class="vt" x="100" y="142" text-anchor="middle">–</text><text class="ut" x="100" y="158" text-anchor="middle">Mb/s</text></svg><figcaption>${titulo}</figcaption></figure>`;
+}
+function termometro(id) {
+  return `<figure class="med" id="${id}"><svg viewBox="0 0 120 150" role="img" aria-label="Temperatura"><defs><linearGradient id="tg${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" style="stop-color:#3ea2ff"/><stop offset=".55" style="stop-color:#f5a524"/><stop offset="1" style="stop-color:#ff4f5a"/></linearGradient></defs>
+    <rect x="34" y="8" width="22" height="104" rx="11" fill="var(--chao)" stroke="var(--linha)"/><circle cx="45" cy="122" r="17" fill="var(--chao)" stroke="var(--linha)"/>
+    <rect class="merc" x="39" y="108" width="12" height="4" rx="6" fill="url(#tg${id})" style="color:#ff4f5a"/><circle class="bulbo" cx="45" cy="122" r="12" fill="#3ea2ff"/>
+    ${[0, 25, 50, 75, 100].map(c => `<line x1="58" x2="64" y1="${(108 - c*.96).toFixed(1)}" y2="${(108 - c*.96).toFixed(1)}" stroke="var(--sub)"/><text class="tk" x="67" y="${(111 - c*.96).toFixed(1)}">${c}°</text>`).join('')}
+    <text class="vt" x="98" y="128" text-anchor="middle" style="font-size:24px">–</text><text class="ut" x="98" y="142" text-anchor="middle">°C</text></svg><figcaption>Temperatura</figcaption></figure>`;
+}
+function anel(id, titulo, u) {
+  return `<figure class="med" id="${id}"><svg viewBox="0 0 120 112" role="img" aria-label="${titulo}"><path d="${arco(60, 60, 46, -135, 135)}" fill="none" stroke="var(--chao)" stroke-width="11" stroke-linecap="round"/>
+    <path class="arcv" d="${arco(60, 60, 46, -135, 135)}" pathLength="100" fill="none" stroke="var(--okv)" stroke-width="11" stroke-linecap="round" stroke-dasharray="0 100"/>
+    <text class="vt" x="60" y="66" text-anchor="middle" style="font-size:26px">–</text><text class="ut" x="60" y="82" text-anchor="middle">${u}</text></svg><figcaption>${titulo}</figcaption></figure>`;
+}
+const BONS = [10, 20, 50, 100, 200, 300, 500, 1000, 2000, 5000, 10000];
+const escalaMb = (id, v, plano) => { if (plano > 0) return plano; const k = 'esc_' + id, m = Math.max(medMax[k] || 0, (v || 0)/1e6*1.15); medMax[k] = BONS.find(b => b >= m) || 10000; return medMax[k]; };
+const medMax = {};
+/** Medidor no estilo Grafana: faixa fina verde/amarela/vermelha por fora e o valor por dentro */
+function gaugeG(id, sub, max, lim, u) {
+  const am = a => -120 + Math.min(1, a/max)*240, f = [[0, lim*.75, '#73bf69'], [lim*.75, lim, '#fade2a'], [lim, max, '#f2495c']].filter(k => k[0] < max);
+  return `<svg class="gg" id="${id}" viewBox="0 0 160 118" role="img" aria-label="${sub}" data-max="${max}" data-lim="${lim}" data-u="${u}">
+    ${f.map(k => `<path d="${arco(80, 80, 66, am(k[0]), am(Math.min(max, k[1])) - (k[1] < max ? .6 : 0))}" fill="none" stroke="${k[2]}" stroke-width="4"/>`).join('')}
+    <path d="${arco(80, 80, 55, -120, 120)}" fill="none" stroke="var(--chao)" stroke-width="15"/>
+    <path class="arcv" d="${arco(80, 80, 55, -120, 120)}" pathLength="100" fill="none" stroke="#73bf69" stroke-width="15" stroke-dasharray="0 100"/>
+    <text class="gv" x="80" y="90" text-anchor="middle" fill="#73bf69">–</text></svg><small class="sub" style="font-size:11.5px;margin-top:2px">${sub}</small>`;
+}
+function poeGauge(id, v) {
+  const g = $('#' + id); if (!g) return; const max = +g.dataset.max, lim = +g.dataset.lim, n = vazio(v) ? null : Number(v);
+  const cor = n == null ? 'var(--sub)' : n >= lim ? '#f2495c' : n >= lim*.75 ? '#fade2a' : '#73bf69', a = g.querySelector('.arcv'), t = g.querySelector('.gv');
+  a.setAttribute('stroke-dasharray', `${n == null ? 0 : Math.min(100, n/max*100).toFixed(1)} 100`); a.setAttribute('stroke', cor); a.style.color = cor; g.querySelector('.gv').style.color = cor;
+  t.setAttribute('fill', cor); t.textContent = n == null ? '–' : nf(n, n < 10 && g.dataset.u !== '%' ? 1 : 0) + ' ' + g.dataset.u;
+}
+const tl = (id, titulo, corpo, span) => `<figure class="tl ${span ? 's' + span : ''}" id="${id}"><figcaption>${titulo}</figcaption><div class="meio">${corpo}</div></figure>`;
+const latHist = {};
+let histRB = null;
+function upTxt(seg) { const m = Math.floor((seg || 0)/60), d = Math.floor(m/1440); return d >= 1 ? `${d} <small>${d > 1 ? 'dias' : 'dia'}</small>` : m >= 60 ? `${Math.floor(m/60)} <small>h</small>` : `${m} <small>min</small>`; }
+function medir(id, x) {
+  const box = $('#medBox'); if (!box) return;
+  const vx = dados.rbs.find(k => k.id === id) || x, fis = vx.portas.filter(p => !p.desligada && (FISICA.test(p.tipo || '') || /^(ether|sfp|combo|wlan|wifi|lte)/.test(p.nome) || p.tunel));
+  const chave = id + '|' + fis.map(p => p.nome).join(',');
+  if (box.dataset.rb !== chave) {
+    box.dataset.rb = chave;
+    if (!latHist[id]) latHist[id] = histRB && histRB.lat ? histRB.lat.filter(v => v != null).slice(-50) : [];
+    box.innerHTML = tl('tRel', 'Agora', '<div class="relo"><b id="relD"></b><span id="relH"></span></div>')
+      + tl('tCpu', 'Uso de CPU %', gaugeG('gCpu', 'CPU da RouterBoard', 100, LIM.cpu, '%'))
+      + tl('tMem', 'Uso de memória %', gaugeG('gMem', 'Memória da RouterBoard', 100, LIM.mem, '%'))
+      + tl('tTemp', 'Temperatura', gaugeG('gTemp', 'Temperatura da RB', 100, LIM.temp, '°C'))
+      + tl('tUp', 'Ligada há', '<div class="big laranja" id="upV">–</div>')
+      + tl('tPerda', 'Perda de pacotes', gaugeG('gPerda', 'Pacotes perdidos', 100, LIM.perda, '%'))
+      + `<figure class="tl s4" id="tVivo"><figcaption>Internet ${esc((vx.wan || vx.auto || '').toString())} · últimos 10 minutos</figcaption><div id="figVivo" class="largo"><div class="cab"><span></span><span class="leg"><span><i style="background:#00f0ff;box-shadow:0 0 6px #00f0ff"></i>Download</span><span><i style="background:#ff3df2;box-shadow:0 0 6px #ff3df2"></i>Upload</span></span></div><div class="fig"><svg role="img" aria-label="Internet ao vivo"></svg><div class="dica" hidden></div></div></div></figure>`
+      + tl('tLat', 'Latência de rede', '<div class="big laranja" id="latV">–</div><div class="barras" id="latB"></div>', 2)
+      + velocimetro('mDown', 'Download agora', ['#1f6fd6', '#3ea2ff']).replace('class="med gr"', 'class="med"').replace(/^<figure/, '<figure style="margin:0"').replace(/^/, '<figure class="tl s3"><figcaption>Velocidade de download</figcaption>') + '</figure>'
+      + velocimetro('mUp', 'Upload agora', ['#d9541a', '#ff8b3d']).replace('class="med gr"', 'class="med"').replace(/^<figure/, '<figure style="margin:0"').replace(/^/, '<figure class="tl s3"><figcaption>Velocidade de upload</figcaption>') + '</figure>'
+      + fis.map(p => tl('', 'Disponibilidade', `<div class="porta-st" data-ps="${esc(p.nome)}">–</div><small>${p.tunel ? 'túnel ' : ''}${esc(p.nome)}${p.nome === (vx.wan || vx.auto) ? ' · internet' : ''}</small>`)).join('');
+  }
+  const ag = new Date(Date.now()); $('#relD').textContent = ag.toLocaleDateString('pt-BR'); $('#relH').textContent = ag.toLocaleTimeString('pt-BR');
+  poeGauge('gCpu', x.cpu); poeGauge('gMem', x.mem); poeGauge('gTemp', x.temp); poeGauge('gPerda', x.perda);
+  $('#upV').innerHTML = x.up ? upTxt(x.up) : '–';
+  const L = latHist[id]; if (!vazio(x.lat) && x.online !== false) { L.push(Number(x.lat)); if (L.length > 50) L.shift(); }
+  $('#latV').innerHTML = vazio(x.lat) ? '–' : nf(x.lat, x.lat < 10 ? 1 : 0) + ' <small>ms</small>';
+  const mx = Math.max(1, ...L); $('#latB').innerHTML = L.map(v => `<i style="height:${Math.max(4, v/mx*100).toFixed(0)}%;${v >= LIM.lat ? 'background:#f2495c' : ''}"></i>`).join('');
+  box.querySelectorAll('[data-ps]').forEach(e => { const p = vx.portas.find(k => k.nome === e.dataset.ps), on = x.online !== false && p && p.ativa && !p.desligada;
+    e.textContent = !p || x.online === false ? '–' : on ? 'UP' : 'DOWN'; e.className = 'porta-st ' + (!p || x.online === false ? 'cinza' : on ? 'verde' : 'verm'); });
+  const plano = Number((x.link || {}).plano) || 0;
+  [['mDown', x.down], ['mUp', x.sobe]].forEach(([k, v]) => {
+    const f = $('#' + k); if (!f) return; const max = escalaMb(id + k, v, k === 'mDown' ? plano : 0), mb = vazio(v) ? null : v/1e6, pct = mb == null ? 0 : Math.min(1, mb/max);
+    f.querySelector('.agulha').style.transform = `rotate(${-120 + pct*240}deg)`; f.querySelector('.arcv').setAttribute('stroke-dasharray', `${(pct*100).toFixed(1)} 100`);
+    f.querySelector('.vt').textContent = mb == null ? '–' : nf(mb, mb < 10 ? 1 : 0); f.querySelectorAll('[data-tk]').forEach(t => { const q = max*t.dataset.tk/4; t.textContent = nf(q, q % 1 ? 1 : 0); });
+    f.querySelector('figcaption').textContent = (k === 'mDown' ? 'Download agora' : 'Upload agora') + (k === 'mDown' && plano ? ` · plano ${nf(plano)} Mb/s` : '');
+  });
+}
+setInterval(() => { const d = $('#relH'); if (d && !document.hidden) { const a = new Date(); d.textContent = a.toLocaleTimeString('pt-BR'); $('#relD').textContent = a.toLocaleDateString('pt-BR'); } }, 1000);
+/* ---------- frente da RB: cada porta como na caixa de verdade ---------- */
+const FISICA = /^(ether|sfp|lte|wlan|wifi|wireless|w60g)/;
+function frente(x) {
+  const fis = x.portas.filter(p => FISICA.test(p.tipo || '') || /^(ether|sfp|combo|wlan|wifi|lte)/.test(p.nome)), out = x.portas.filter(p => !fis.includes(p));
+  const est = p => p.desligada ? 'off' : p.ativa ? 'on' : 'sem', txt = p => p.desligada ? 'desativada' : p.ativa ? 'ligada' : p.tunel ? 'caído' : 'sem cabo';
+  const on = fis.filter(p => p.ativa && !p.desligada).length;
+  return `<p class="sub" style="margin-top:6px">${fis.length} portas físicas: <b style="color:var(--okv)">${on} ligadas</b>, ${fis.filter(p => !p.ativa && !p.desligada).length} sem cabo, ${fis.filter(p => p.desligada).length} desativadas.</p>
+    ${fis.length ? `<div class="frente" role="img" aria-label="Frente da RB">${fis.map(p => `<div class="rj ${est(p)} ${/sfp/.test(p.nome) ? 'sfp' : ''}" data-fp="${esc(p.nome)}" title="${esc(p.nome)}: ${txt(p)}${p.ativa ? ' · entrando ' + vel(p.down) + ' · saindo ' + vel(p.up) : ''}"><span class="led"></span><span class="boca"></span><small>${esc(p.nome.replace(/^ether/, 'e').replace(/^sfp-?sfpplus/, 'sfp+'))}${p.nome === (x.wan || x.auto) ? '<br><b style="color:#7cc7ff">internet</b>' : ''}</small></div>`).join('')}</div>` : ''}
+    ${out.length ? `<div class="chips">${out.map(p => `<span class="chip ${p.desligada ? '' : p.ativa ? 'on' : p.tunel ? 'cai' : ''}" data-fc="${esc(p.nome)}"><i></i>${p.tunel ? 'túnel ' : ''}${esc(p.nome)}</span>`).join('')}</div>` : ''}`;
+}
+/* ---------- ações na RB: o painel manda, a RB busca e faz ---------- */
+const SIT = { enviada: ['⏳', 'esperando a RB'], feita: ['✅', 'feito'], erro: ['⚠️', 'deu erro'], 'sem resposta': ['❌', 'sem resposta'] };
+function htmlAcoes(x, o) {
+  if (!o || !pode('tecnico')) return '';
+  const adm = pode('admin'), est = (x.cob || []).find(k => /Ações/.test(k.nome)), portas = x.portas.map(p => p.nome);
+  return `<section class="bloco" id="acoesRB"><div class="cab"><h2>Ações na RB</h2><span class="sub">${x.online ? 'a RB faz em até 15 segundos' : 'RB fora do ar: as ações esperam até 3 minutos'}</span></div>
+    ${o.conf.length ? `<div class="aviso" style="margin-top:10px">${o.conf.map(c => `<p style="margin:6px 0">🤖 A IA pediu: <b>${esc(c.nome)}${c.arg ? ' ' + esc(c.arg) : ''}</b> <span class="sub">(${esc(c.quem)}, ${hora(c.t)})</span></p>${adm ? `<div class="lin"><button class="b" data-conf="${c.cid}">Confirmar</button><button class="b2" data-canc="${c.cid}">Cancelar</button></div>` : '<p class="sub">Só o administrador confirma.</p>'}`).join('')}</div>` : ''}
+    <div class="acoes">${o.acoes.filter(a => a.seguro || adm).map(a => `<button class="b2 ${a.seguro ? '' : 'perigo'}" data-acao="${a.k}" data-arg="${a.arg}">${a.seguro ? '' : '⚠️ '}${esc(a.nome)}</button>`).join('')}</div>
+    <datalist id="dlPortas">${portas.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+    ${adm ? '' : '<p class="sub" style="margin-top:8px">Reiniciar, desligar porta e bloquear aparelho: só o administrador.</p>'}
+    ${o.lista.length ? `<h3 style="margin-top:16px">Últimas ações</h3>${o.lista.slice(0, 10).map(l => `<div class="acesso"><span class="ic">${(SIT[l.sit] || ['•'])[0]}</span><span><b>${esc(l.nome)}${l.arg ? ' ' + esc(l.arg) : ''}</b> <span class="sub">${dia(l.t)} ${hora(l.t)} · ${esc(l.quem)}</span></span><span>${esc(l.res || (SIT[l.sit] || ['', l.sit])[1])}</span></div>`).join('')}` : ''}</section>`;
+}
+async function fazerAcao(ac, tipoArg) {
+  const x = dados.rbs.find(k => k.id === aberta); let arg = '';
+  const nome = (document.querySelector(`[data-acao="${ac}"]`) || {}).textContent.replace('⚠️ ', '');
+  const perigo = /reiniciar|porta_|bloquear|desbloquear/.test(ac);
+  if (tipoArg || perigo) {
+    const campo = tipoArg === 'ip' ? `<label>IP<input name="arg" inputmode="decimal" placeholder="${ac === 'ping' ? '8.8.8.8' : '10.0.0.50'}" required></label>` : tipoArg === 'porta' ? `<label>Porta ou túnel<input name="arg" list="dlPortas" required></label>` : '';
+    const v = await perguntar(nome + ' · ' + x.nome, campo + (perigo ? `<p style="margin-top:10px"><b>Atenção:</b> ${ac === 'reiniciar' ? 'a RB fica fora 1 a 2 minutos e todo mundo da unidade perde a internet nesse tempo.' : ac === 'porta_off' ? 'tudo que está ligado nessa porta perde a rede.' : ac === 'bloquear' ? 'esse aparelho fica sem internet até você desbloquear.' : 'confira antes de confirmar.'}</p>` : ''), perigo ? 'Sim, fazer agora' : 'Mandar');
+    if (!v) return; arg = (v.arg || '').trim();
+  }
+  avisar('Mandei para a RB. Esperando a resposta…');
+  try { const r = await api('ordem', { id: aberta, acao: ac, arg, confirmo: perigo }); avisar((r.feito ? (r.ok ? '✅ ' : '⚠️ ') : '⏳ ') + r.nome + ': ' + r.res); }
+  catch (e) { avisar(limpaErro(e)); }
+  abrir(true);
+}
+async function confirmarIA(cid, sim) {
+  try { if (!sim) { await api('cancelarOrdem', { cid }); avisar('Cancelado. Nada foi feito na RB.'); }
+    else { avisar('Confirmado. Esperando a RB…'); const r = await api('confirmarOrdem', { cid }); avisar((r.feito ? (r.ok ? '✅ ' : '⚠️ ') : '⏳ ') + r.nome + ' na ' + r.rb + ': ' + r.res); } }
+  catch (e) { avisar(limpaErro(e)); }
+  abrir(true);
+}
+
+/* ---------- quem entrou na RB ---------- */
+function htmlAcessos(ev) {
+  const l = ev.filter(e => /^(acesso|senha|config)$/.test(e.tipo)).slice(0, 15), I = { acesso: '👤', senha: '🔒', config: '⚙️' };
+  return `<section class="bloco"><div class="cab"><h2>Quem entrou nesta RB</h2>${pode('tecnico') ? `<button class="b2" data-ver-reg="${esc(aberta)}">Ver tudo que aconteceu</button>` : ''}</div><p class="sub" style="margin-top:6px">Entradas pelo Winbox, SSH e web, senhas erradas e mudanças de configuração. Fica tudo registrado para auditoria.</p>
+    ${l.length ? l.map(e => `<div class="acesso ${e.tipo === 'senha' ? 'mau' : ''}"><span class="ic">${I[e.tipo]}</span><span><b>${e.tipo === 'acesso' ? esc(e.alvo || 'alguém') + ' entrou' : e.tipo === 'senha' ? 'Senha errada' : 'Configuração mudou'}</b> <span class="sub">${dia(e.t)} às ${hora(e.t)}</span></span><span class="sub">${esc(e.detalhe)}</span></div>`).join('')
+    : '<p class="sub" style="margin-top:10px">Nenhuma entrada registrada ainda. Aparece depois de colar o código novo na RB.</p>'}</section>`;
+}
+const bytes = v => vazio(v) ? '–' : v >= 1e9 ? nf(v/1e9, 1) + ' GB' : v >= 1e6 ? nf(v/1e6, v < 1e7 ? 1 : 0) + ' MB' : nf(v/1e3) + ' kB';
+const htmlPlano = x => { const p = x.link && Number(x.link.plano); if (!p || !x.online || vazio(x.down)) return ''; const c = Math.min(100, x.down/(p*1e4)); return `<p style="margin-top:14px">Usando agora <b>${nf(c, c < 10 ? 1 : 0)}%</b> do plano de ${nf(p)} Mb/s</p><div class="barra" style="margin-top:6px"><i style="width:${Math.max(.5, c)}%"></i></div>`; };
+let usoHoje = false, bks = [];
+/** Nota de 0 a 100: tempo no ar de 30 dias pesa mais; quem está fora ou com problema agora tira pontos */
+function notaRede(r) {
+  const l = r.rbs.filter(x => x.disp != null); if (!l.length) return '';
+  const media = l.reduce((s, x) => s + x.disp, 0)/l.length, agora = r.rbs.filter(x => !x.online).length*12 + r.rbs.filter(x => x.online && problemas(x).length).length*4;
+  const n = Math.max(0, Math.min(100, Math.round(100 - (100 - media)*20 - agora))), cor = n >= 90 ? 'var(--okv)' : n >= 70 ? 'var(--medio)' : 'var(--mau)', a = n/100*2*Math.PI*26;
+  return `<div class="kpi nota"><svg viewBox="0 0 64 64" role="img" aria-label="Nota ${n}"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--chao)" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="${cor}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${a} 999" transform="rotate(-90 32 32)"/><text x="32" y="38" text-anchor="middle" fill="${cor}" font-size="19" font-weight="800">${n}</text></svg><span>Nota da rede<br><small style="color:var(--sub)">de 0 a 100</small></span></div>`;
+}
+/** Diz o que provavelmente aconteceu e o que fazer, para cada problema da RB */
+function diagnostico(x) {
+  const L = x.link || {}, sup = L.suporte ? ` (${esc(L.operadora || 'operadora')}: <b>${esc(L.suporte)}</b>)` : '', o = [];
+  if (!x.online) o.push(['A RB parou de dar notícia', [
+    'Ligue para alguém no local e pergunte se a RB está com as luzes acesas. Se estiver apagada, é energia: confira tomada, nobreak e disjuntor.',
+    'Se a RB está ligada, o problema é a internet. Peça para olharem as luzes do modem ou conversor da operadora.',
+    'Teste de outro lugar: <code>ping</code> no IP público da unidade.',
+    'Se a internet caiu, abra chamado na operadora' + sup + ' e anote o protocolo em Quedas.']]);
+  if (!x.online) return o;
+  x.portas.filter(p => p.tunel && !p.ativa && !p.desligada).forEach(p => o.push([`O túnel ${esc(p.nome)} caiu`, [
+    'A internet desta RB está funcionando, então o problema pode estar do outro lado do túnel (normalmente a matriz).',
+    'Veja no painel se a matriz está no ar.',
+    'Se o IP público de algum lado mudou, o túnel não volta sozinho: confira o endereço remoto em <code>/interface gre print</code>.',
+    'Sem keepalive o túnel demora a perceber a queda: ligue o keepalive no túnel.']]));
+  if (x.wan && x.auto && x.auto !== x.wan) o.push(['A internet principal caiu e a RB está no link reserva', ['Tudo continua funcionando, só que pelo link reserva.', 'Abra chamado na operadora da internet principal' + sup + '.', 'Quando o principal voltar, o painel mostra a troca de volta em Quedas.']]);
+  x.vig.filter(v => v.fora).forEach(v => o.push([`${esc(v.nome)} não responde`, [`O equipamento ${esc(v.ip)} parou de responder ao ping da RB.`, 'Confira se ele está ligado e se o cabo de rede está encaixado.', 'Veja em Portas e túneis se a porta onde ele está ligado está "Sem cabo".']]));
+  const T = { cpu: ['O processador da RB está alto', 'Veja em Quem mais usa a internet se algum aparelho está puxando muito.'], temp: ['A RB está esquentando', 'Confira a ventilação do rack e se o ventilador da RB está girando.'], lat: ['O ping está alto', 'Normalmente é o link cheio ou a operadora com problema. Veja o gráfico de internet.'], perda: ['A RB está perdendo pacotes', 'Pode ser o link da operadora. Se continuar, abra chamado' + sup + '.'] };
+  x.altos.forEach(a => T[a] && o.push([T[a][0], [T[a][1]]]));
+  (x.anom || []).forEach(a => o.push([a === 'lat' ? 'O ping está bem acima do normal para este horário' : 'O processador está bem acima do normal para este horário', ['O sistema aprendeu como esta RB costuma ficar em cada hora do dia, e agora está muito diferente.', 'Muitas vezes é o aviso antes da queda: link ficando ruim, alguém baixando muito ou ataque.', 'Veja em Quem mais usa a internet e no gráfico de internet o que mudou.']]));
+  const S = x.saude || {}, al = new Set(x.alertas || []);
+  if (al.has('pool')) o.push(['Os endereços do DHCP estão acabando', ['Quando acabam, aparelho novo fica sem internet.', 'Veja em Aparelhos se tem muita coisa desconhecida (celulares de visita, por exemplo).', 'Aumente a faixa do pool em <code>/ip pool</code> ou diminua o tempo do empréstimo (lease time) em <code>/ip dhcp-server</code>.']]);
+  if (al.has('sfp')) o.push(['O sinal da fibra está fraco', ['Limpe o conector da fibra e do módulo SFP.', 'Confira se a fibra não está dobrada ou apertada no caminho.', 'Se continuar, troque o cordão óptico ou o módulo SFP.']]);
+  if (al.has('err')) o.push(['Um cabo está com muitos erros', ['Veja qual porta em Saúde da RB, mais abaixo.', 'Troque o cabo de rede ou refaça o conector (RJ45).', 'Se continuar, mude o equipamento para outra porta da RB.']]);
+  return o;
+}
+const htmlDiag = x => { const d = diagnostico(x); return d.length ? `<section class="diag ${x.online ? '' : 'mau'}"><h2>${ICO.mau}O que fazer agora</h2>${d.map(k => `<h3>${k[0]}</h3><ol>${k[1].map(p => `<li>${p}</li>`).join('')}</ol>`).join('')}${pode('tecnico') ? `<button class="b2" data-evch="${esc(x.id)}" data-ev="${esc(d[0][0].replace(/<[^>]*>/g, ''))}" style="margin-top:14px">Anotar chamado</button>` : ''} <button class="b2" data-perg="${esc('O que está acontecendo com a RB ' + x.nome + ' e o que eu faço?')}" style="margin-top:14px">Perguntar ao assistente</button></section>` : `<section class="bloco"><button class="b2" data-perg="${esc('Analise a RB ' + x.nome + ': está tudo bem? Tem algo para melhorar?')}">Pedir análise desta RB ao assistente</button></section>`; };
+/** Saúde da RB: energia, DHCP, fibra, cabos e o que está ligado em cada porta */
+/** O que está sendo monitorado nesta RB e o que falta fazer */
+function htmlCob(x) {
+  const c = x.cob || [], falta = c.filter(k => !k.ok);
+  return `<section class="bloco cob" style="margin-top:20px"><div class="cab"><h2>O que está sendo monitorado</h2><span class="${falta.length ? 'metano' : 'metaok'}" style="font-weight:700">${c.length - falta.length} de ${c.length}</span></div>
+    <div class="barra" style="height:10px;margin:10px 0 6px"><i style="width:${c.length ? (c.length - falta.length)/c.length*100 : 0}%;background:${falta.length ? 'var(--medio)' : 'var(--okv)'}"></i></div>
+    ${c.map(k => `<div class="item"><span><b>${esc(k.nome)}</b> <span class="sub">${esc(k.txt)}</span>${k.ok ? '' : `<br><span style="color:var(--medio);font-size:14px">${esc(k.fazer)}</span>`}</span><span class="st ${k.ok ? '' : 'fora'}" style="${k.ok ? 'color:var(--okv)' : 'color:var(--medio)'}">${k.ok ? ICO.ok + 'OK' : '! Falta'}</span></div>`).join('')}</section>`;
+}
+function htmlVel(x, l) {
+  const v = x.vel, p = x.link && Number(x.link.plano), mx = Math.max(p ? p*1e6 : 0, ...l.map(k => k[1]), 1);
+  return `<section class="bloco"><h2>Teste de velocidade</h2>${v ? `<div class="kpis" style="margin:14px 0 8px"><div class="kpi ${v.pct != null && v.pct < 50 ? 'mau' : 'ok'}"><span>Último teste (${dia(v.t)} às ${hora(v.t)})</span><b>${vel(v.bps)}</b></div>${v.pct != null ? `<div class="kpi ${v.pct < 50 ? 'mau' : v.pct < 80 ? 'meio' : 'ok'}"><span>Do contratado (${nf(p)} Mb/s)</span><b>${v.pct}%</b></div>` : ''}</div>
+    <div style="display:flex;align-items:end;gap:3px;height:90px;margin-top:6px;position:relative" role="img" aria-label="Últimos testes">${l.map(k => `<i title="${dia(k[0])} ${hora(k[0])}: ${vel(k[1])}" style="flex:1;border-radius:3px 3px 0 0;height:${Math.max(3, k[1]/mx*100)}%;background:${p && k[1] < p*5e5 ? 'var(--mau)' : 'var(--s1)'}"></i>`).join('')}${p ? `<span style="position:absolute;left:0;right:0;bottom:${p*1e6/mx*100}%;border-top:2px dashed var(--sub)" title="contratado"></span>` : ''}</div>
+    <p class="sub" style="margin-top:8px">Testes a cada 6 horas (4h10, 10h10, 16h10 e 22h10), baixando 50 MB. A linha tracejada é o contratado. Barra vermelha: menos da metade.${p ? '' : ' Coloque a velocidade contratada nos Ajustes para comparar.'}</p>`
+    : '<p class="sub" style="margin-top:8px">O primeiro teste chega depois de colar o código novo na RB. Para testar agora, rode nela: <b>/system script run monitor-velocidade</b></p>'}</section>`;
+}
+function htmlCmd(x) {
+  if (!pode('admin')) return '';
+  const k = x.chave, C = [['status', 'Situação agora'], ['ping 8.8.8.8', 'Testa a internet a partir da RB'], ['reiniciar confirmo', 'Reinicia a RB'], ['tunel ' + (x.portas.find(p => p.tunel) || { nome: 'NOME' }).nome, 'Reinicia o túnel'], ['porta ether5 desligar', 'Desliga uma porta (ligar para voltar)'], ['bloquear 10.0.0.50', 'Tira a internet de um aparelho'], ['desbloquear 10.0.0.50', 'Devolve a internet'], ['backup', 'Faz um backup agora']];
+  return `<section class="bloco"><h2>Comandos pelo Telegram</h2><p class="sub" style="margin-top:6px">Mande para o robô de comandos${dados.cmdBot ? ' <b>@' + esc(dados.cmdBot) + '</b>' : ''}. A RB responde em até 15 segundos. Nome desta RB nos comandos: <b>${esc(k)}</b>. Use <b>todas</b> no lugar do nome para o status de todas.</p>
+    ${C.map(c => `<div class="item"><span><b style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px">/rb ${esc(k)} ${esc(c[0])}</b><br><span class="sub">${c[1]}</span></span><button class="b2 mini" data-copia="/rb ${esc(k)} ${esc(c[0])}">Copiar</button></div>`).join('')}</section>`;
+}
+function htmlSaude(x) {
+  const s = x.saude; if (!s) return `<section class="bloco"><h2>Saúde da RB</h2><p class="sub" style="margin-top:8px">Aparece depois de colar o código novo na RB.</p></section>`;
+  const cor = p => p >= 90 ? 'var(--mau)' : p >= 75 ? 'var(--medio)' : 'var(--okv)', ruins = s.err.filter(e => e.novos > 0).sort((a, b) => b.novos - a.novos);
+  const mini = [s.volt != null ? ['Tensão', nf(s.volt, 1) + ' V'] : null, s.hs != null ? ['Hotspot agora', nf(s.hs)] : null, s.vpn != null ? ['VPN agora', nf(s.vpn)] : null, ['Vizinhos na rede', nf(s.viz.length)]].filter(Boolean);
+  return `<section class="bloco"><h2>Saúde da RB</h2><div class="kpis" style="margin:14px 0 6px">${mini.map(m => `<div class="kpi"><span>${m[0]}</span><b>${m[1]}</b></div>`).join('')}</div>
+  ${s.pools.length ? `<h3 style="margin-top:14px">Endereços do DHCP</h3>${s.pools.map(p => `<div class="uso"><span><b>${esc(p.nome)}</b> <span class="sub">${nf(p.usado)} de ${nf(p.tam)} em uso</span></span><span class="n" style="color:${cor(p.pct || 0)}">${p.pct == null ? '–' : p.pct + '%'}</span><div class="barra"><i style="width:${Math.min(100, p.pct || 0)}%;background:${cor(p.pct || 0)}"></i></div></div>`).join('')}<p class="sub" style="margin-top:6px">Avisa quando passa de 90%: aí aparelhos novos ficam sem internet.</p>` : ''}
+  ${s.sfp.length ? `<h3 style="margin-top:16px">Sinal da fibra</h3>${s.sfp.map(f => `<div class="item"><span><b>${esc(f.nome)}</b> <span class="sub">recebendo ${nf(f.rx, 1)} dBm · enviando ${isNaN(f.tx) ? '–' : nf(f.tx, 1) + ' dBm'}</span></span><span class="st ${f.rx < -25 ? 'fora' : ''}">${f.rx < -25 ? ICO.mau + 'Fraco' : f.rx < -20 ? 'Atenção' : ICO.ok + 'Bom'}</span></div>`).join('')}<p class="sub" style="margin-top:6px">Bom até -20 dBm. Abaixo de -25 dBm a fibra está suja, dobrada ou com conector ruim.</p>` : ''}
+  <h3 style="margin-top:16px">Cabos com erro</h3>${ruins.length ? ruins.map(e => `<div class="item"><span><b>${esc(e.nome)}</b> <span class="sub">${nf(e.novos)} erros nos últimos 5 minutos</span></span><span class="st fora">${ICO.mau}Troque o cabo ou o conector</span></div>`).join('') : '<p class="sub" style="margin-top:6px">Nenhuma porta com erro agora.</p>'}
+  ${s.viz.length ? `<h3 style="margin-top:16px">O que está ligado em cada porta</h3><div class="scroll"><table class="pilha"><thead><tr><th>Porta</th><th>Equipamento</th><th>IP</th><th>Modelo</th></tr></thead><tbody>${s.viz.map(v => `<tr><td>${esc(v.porta)}</td><td data-l="Equipamento">${esc(v.nome || '–')}</td><td data-l="IP">${esc(v.ip || '–')}</td><td data-l="Modelo">${esc([v.tipo, v.modelo].filter(Boolean).join(' ') || '–')}</td></tr>`).join('')}</tbody></table></div><p class="sub" style="margin-top:6px">Switches, RBs e antenas que anunciam o nome na rede (MikroTik, UniFi e outros).</p>` : ''}</section>`;
+}
+
+/* ---------- visão geral, para a diretoria ---------- */
+async function telaVisao() {
+  const r = await resumo();
+  return () => {
+    dados = r; const l = r.rbs.slice().sort((a, b) => (a.disp ?? 101) - (b.disp ?? 101)), ok = l.filter(x => x.disp != null && x.disp >= r.meta).length, com = l.filter(x => x.disp != null).length;
+    tela.innerHTML = `<div class="topo"><div><h1>Visão geral da rede</h1><p class="sub" style="margin-top:6px">Últimos 30 dias · meta de ${nf(r.meta, 1)}% no ar em cada unidade</p></div></div>
+      <div class="kpis">${notaRede(r)}<div class="kpi ${ok === com ? 'ok' : 'mau'}"><span>Unidades dentro da meta</span><b>${ok}<small> / ${com}</small></b></div><div class="kpi ${r.rbs.some(x => !x.online) ? 'mau' : 'ok'}"><span>No ar agora</span><b>${r.rbs.filter(x => x.online).length}<small> / ${r.rbs.length}</small></b></div></div>
+      <section class="bloco"><h2>Tempo no ar de cada unidade</h2>${l.map(x => { const d = x.disp, w = d == null ? 0 : Math.max(2, (d - 95)/5*100), m = (r.meta - 95)/5*100; return `<div class="uso" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(x.nome)}</b> <span class="sub">${x.online ? 'no ar' : '<span class="fora">fora agora</span>'}</span></span><span class="n ${d == null ? '' : d >= r.meta ? 'metaok' : 'metano'}"><b>${d == null ? 'sem dados' : nf(d, 2) + '%'}</b></span><div class="barra" style="height:12px;position:relative"><i style="width:${Math.min(100, w)}%;background:${d != null && d >= r.meta ? 'var(--okv)' : 'var(--mau)'}"></i><span style="position:absolute;top:-3px;bottom:-3px;left:${m}%;width:2px;background:var(--ink)" title="meta"></span></div></div>`; }).join('')}
+      <p class="sub" style="margin-top:10px">A barra começa em 95%. O traço branco é a meta.</p></section>`;
+  };
+}
+const sit = p => p.desligada ? 'Desativada' : p.ativa ? 'Ligada' : p.tunel ? `<span class="st fora">${ICO.mau}Caído</span>` : 'Sem cabo';
+async function resumo() { if (soMesclar && dados) return dados; const r = mesclar(await api('resumo')); eu = r.eu || eu; document.querySelectorAll('nav [data-papel]').forEach(b => { b.hidden = !pode(b.dataset.papel); }); return r; }
+const problemas = x => [...(x.online && x.wan && x.auto && x.auto !== x.wan ? ['usando link reserva'] : []), ...x.portas.filter(p => p.tunel && !p.ativa && !p.desligada).map(p => 'túnel ' + p.nome), ...x.vig.filter(v => v.fora).map(v => v.nome), ...x.altos.map(a => ({ cpu: 'CPU alta', temp: 'temperatura alta', lat: 'ping alto', perda: 'perda alta' }[a])), ...(x.anom || []).map(a => ({ lat: 'ping fora do normal', cpu: 'CPU fora do normal' }[a])), ...[...new Set(x.alertas || [])].map(a => ({ pool: 'DHCP quase cheio', sfp: 'fibra fraca', err: 'erros no cabo' }[a])).filter(Boolean)];
+async function telaPainel() {
+  const r = await resumo();
+  return () => {
+    dados = r; const fora = r.rbs.filter(x => !x.online);
+    const titulo = !r.rbs.length ? 'Nenhuma RB ainda' : fora.length ? (fora.length === 1 ? esc(fora[0].nome) + ' está fora' : fora.length + ' RBs estão fora') : r.rbs.length === 1 ? 'Sua RB está funcionando' : `As ${r.rbs.length} RBs estão funcionando`;
+    const on = r.rbs.length - fora.length, atencao = r.rbs.filter(x => x.online && problemas(x).length).length, total = r.rbs.reduce((s, x) => s + (x.online && !vazio(x.down) ? x.down : 0), 0);
+    tela.innerHTML = `<div class="topo"><div><h1>${titulo}</h1><p class="sub" style="margin-top:6px">${selo()}</p></div></div>` +
+      (r.rbs.length ? `<div class="kpis"><div class="kpi ${fora.length ? 'mau' : 'ok'}"><span>RBs no ar</span><b>${on}<small> / ${r.rbs.length}</small></b></div><div class="kpi ${fora.length ? 'mau' : ''}"><span>Fora do ar</span><b>${fora.length}</b></div><div class="kpi ${atencao ? 'meio' : ''}"><span>Pedem atenção</span><b>${atencao}</b></div><div class="kpi"><span>Download somado</span><b>${vel(total)}</b></div>${notaRede(r)}</div><div class="lista">` : '') +
+      (r.rbs.length ? r.rbs.slice().sort((a, b) => a.online - b.online || a.nome.localeCompare(b.nome)).map(x => {
+        const tn = x.portas.filter(p => p.tunel && !p.desligada), tc = tn.filter(p => !p.ativa), pb = problemas(x), vf = x.vig.filter(v => v.fora);
+        return `<button class="rb ${!x.online ? 'cai' : pb.length ? 'aten' : ''}" data-rb="${esc(x.id)}"><span><span style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="nome">${esc(x.nome)}</span>${estado(x)}</span>${spark(x)}</span>${faixa(x)}
+        <span class="nums">${x.online ? `<span>Download <b>${vel(x.down)}</b></span><span>Upload <b>${vel(x.sobe)}</b></span><span>Ping <b>${vazio(x.lat) ? '–' : un(' ms')(x.lat)}</b></span>${(x.cob || []).some(k => !k.ok) ? `<span>Monitoramento <b style="color:var(--medio)">${(x.cob || []).filter(k => k.ok).length} de ${(x.cob || []).length}</b></span>` : ''}<span>CPU <b>${un('%')(x.cpu)}</b></span>${x.disp == null ? '' : `<span>No ar em ${x.dias < 30 ? x.dias + ' dias' : '30 dias'} <b class="${x.disp >= r.meta ? 'metaok' : 'metano'}">${nf(x.disp, 2)}%</b></span>`}<span>Aparelhos <b>${un('')(x.ap)}</b></span>${tn.length ? `<span>Túneis <b class="${tc.length ? 'fora' : ''}">${tc.length ? tc.map(p => esc(p.nome)).join(', ') + ' caído' : tn.length + ' ok'}</b></span>` : ''}${x.vig.length ? `<span>Vigiados <b class="${vf.length ? 'fora' : ''}">${vf.length ? vf.map(v => esc(v.nome)).join(', ') + ' parado' : x.vig.length + ' ok'}</b></span>` : ''}${x.altos.length ? `<span class="fora"><b class="fora">${pb.filter(t => / alt[ao]$/.test(t)).join(', ')}</b></span>` : ''}` : `<span>Último contato <b>${dia(x.ultimo)} às ${hora(x.ultimo)}</b></span>`}</span></button>`; }).join('') + '</div>'
+      : '<div class="vazio"><p>Pegue o código e cole no terminal da primeira RB. Ela aparece aqui sozinha em menos de um minuto.</p><button class="b" data-ir="codigo" style="margin-top:14px">Pegar o código</button></div>') + '<button class="b2" data-a="instalar" style="margin-top:22px">Pôr o painel na tela do celular</button>';
+  };
+}
+
+async function telaRB() {
+  const id = aberta, [r, h, bk, vels, evRB, ords] = await Promise.all([resumo(), api('historico', { id, periodo }), api('backups', { id }), api('velocidades', { id }), api('eventos', { id, portas: true }).catch(() => []), api('ordens', { id }).catch(() => null)]);
+  return () => {
+    dados = r; bks = bk; histRB = h; const x = r.rbs.find(k => k.id === id); if (!x) { aberta = null; abrir(); return; }
+    const L = x.link || {}, uso = usoHoje ? x.hoje : x.top;
+    const ult = v => { for (let i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; };
+    const G = montarG(x, h);
+    const ps = x.portas.filter(p => portasTodas || p.ativa || p.tunel);
+    const foco = document.activeElement && tela.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+    if (foco) return; // não apaga o que está sendo digitado
+    tela.innerHTML = `<button class="b2" data-a="voltar">Voltar</button>
+      <div class="topo" style="margin-top:16px"><div><h1>${esc(x.nome)}</h1><p style="margin-block:6px 2px" id="estRB">${estado(x)}</p><p class="sub">${esc(x.modelo)} · versão ${esc(x.versao)} · ligada há ${dur((x.up || 0)/60)}${x.nova ? ` · <b class="fora">tem versão nova: ${esc(x.nova)}</b>` : ''}</p>${x.link ? `<p class="sub">${[L.operadora, L.plano ? L.plano + ' Mb/s' : '', L.valor ? 'R$ ' + esc(L.valor) : '', L.vence ? 'vence dia ' + L.vence : '', L.suporte ? 'suporte ' + esc(L.suporte) : ''].filter(Boolean).map(v => esc(v)).join(' · ')}</p>` : ''}${x.disp != null ? `<p class="sub">No ar em ${x.dias < 30 ? x.dias + ' dias' : '30 dias'}: <b class="${x.disp >= r.meta ? 'metaok' : 'metano'}">${nf(x.disp, 2)}%</b> · meta ${nf(r.meta, 1)}% ${x.disp >= r.meta ? '(cumprindo)' : '(abaixo da meta)'}</p>` : ''}${x.ultAcesso ? `<p class="sub">Último acesso: <b>${esc(x.ultAcesso.u)}</b> em ${dia(x.ultAcesso.t)} às ${hora(x.ultAcesso.t)}${x.ultAcesso.via ? ' pelo ' + esc(x.ultAcesso.via) : ''}</p>` : ''}</div>
+      <div class="seg" role="group" aria-label="Período dos gráficos">${[['24h','24 horas'],['7d','7 dias'],['30d','30 dias']].map(p => `<button data-p="${p[0]}" aria-pressed="${p[0] === periodo}">${p[1]}</button>`).join('')}</div></div>
+      ${faixa(x)}
+      <div id="diag">${htmlDiag(x)}</div>
+      ${htmlCob(x)}
+      <section id="vivoBox" style="margin-top:22px"><div class="cab"><h2>Painel ao vivo</h2><p class="sub" id="seloRB"></p></div><div class="vivo" id="vivo" hidden></div><div class="noc" id="medBox"></div><div id="plano"></div></section>
+      ${htmlG(G)}
+      <p class="sub">As faixas vermelhas nos gráficos são os momentos em que a RB ficou sem dar notícia.</p>
+      <section class="bloco"><div class="cab"><h2>Portas e túneis</h2><button class="b2" data-a="portas">${portasTodas ? 'Mostrar só as ligadas' : 'Mostrar todas'}</button></div>
+      ${frente(x)}
+      <table class="pilha"><thead><tr><th>Porta</th><th>Situação</th><th class="n">Entrando</th><th class="n">Saindo</th><th class="n">Quedas do cabo</th></tr></thead><tbody>${ps.map(p => `<tr data-porta="${esc(p.nome)}"><td>${esc(p.nome)}${p.nome === (x.wan || x.auto) ? ' <span class="sub">(internet)</span>' : ''}</td><td data-l="Situação">${sit(p)}</td><td class="n" data-l="Entrando">${vel(p.down)}</td><td class="n" data-l="Saindo">${vel(p.up)}</td><td class="n" data-l="Quedas">${nf(p.quedas)}</td></tr>`).join('')}</tbody></table>
+      <p class="sub" style="margin-top:8px">Quedas do cabo: quantas vezes a porta desligou e ligou desde que a RB foi ligada. Número alto costuma ser cabo ou conector ruim.</p></section>
+      <section class="bloco"><div class="cab"><h2>Aparelhos e vigiados</h2><button class="b2" data-a="aparelhos">Ver aparelhos e escolher vigiados</button></div>
+      ${x.vig.length ? x.vig.map(v => `<div class="item"><span><b>${esc(v.nome)}</b> <span class="sub">${esc(v.ip)}</span></span>${v.fora ? `<span class="st fora">${ICO.mau}Parado</span>` : `<span class="st">${ICO.ok}Respondendo</span>`}</div>`).join('') : '<p class="sub" style="margin-top:8px">Nenhum equipamento vigiado nesta RB. Escolha o DVR, o alarme, o PABX ou as antenas para receber aviso quando pararem.</p>'}</section>
+      ${htmlAcoes(x, ords)}
+      ${htmlAcessos(evRB)}
+      ${htmlSaude(x)}
+      ${htmlVel(x, vels)}
+      ${htmlCmd(x)}
+      <section class="bloco"><div class="cab"><h2>Quem mais usa a internet</h2><div class="seg" role="group" aria-label="Período"><button data-uso="0" aria-pressed="${!usoHoje}">Agora</button><button data-uso="1" aria-pressed="${usoHoje}">Hoje</button></div></div>
+      ${uso.length ? uso.map(u => `<div class="uso"><span><b>${esc(u[1] || 'Sem nome')}</b> <span class="sub">${esc(u[0])}</span></span><span class="n">${usoHoje ? bytes(u[2]) : vel(u[2])}</span><div class="barra"><i style="width:${Math.max(1, u[2]/uso[0][2]*100).toFixed(1)}%"></i></div></div>`).join('') : `<p class="sub" style="margin-top:8px">${usoHoje ? 'Ainda sem dados de hoje.' : 'A lista aparece uns 10 minutos depois de colar o código novo na RB.'}</p>`}
+      <p class="sub" style="margin-top:8px">Medido pelas conexões abertas na RB a cada 5 minutos, então é um valor aproximado.</p></section>
+      <section class="bloco"><div class="cab"><h2>Backups</h2>${pode('admin') ? '<button class="b2" data-ir="codigo">Como ligar o backup</button>' : ''}</div>
+      ${bks.length ? bks.map((b, i) => `<div class="item"><span><b>${dia(b.t)} às ${hora(b.t)}</b><br><span class="sub">${b.dif ? 'A configuração mudou' : 'Sem mudança'} · ${bytes(b.tam)}</span></span><span class="lin">${b.dif ? `<button class="b2 mini" data-dif="${i}">Ver o que mudou</button>` : ''}${pode('admin') ? (b.rsc ? `<button class="b2 mini" data-bk="${esc(b.rsc)}">Baixar .rsc</button>` : '') + (b.bk ? `<button class="b2 mini" data-bk="${esc(b.bk)}">Baixar .backup</button>` : '') : ''}</span></div>`).join('') : '<p class="sub" style="margin-top:8px">Nenhum backup ainda. Ele chega por e-mail todo dia às 3h30 e fica guardado no Google Drive.</p>'}
+      <p class="sub" style="margin-top:8px">Para fazer um backup agora, rode na RB: <b>/system script run monitor-backup</b></p></section>
+      ${!pode('admin') ? '' : `<section class="bloco"><h2>Ajustes</h2><div class="campos"><label>Nome no painel<input id="apelido" maxlength="60" value="${esc(x.nome)}"></label>
+      <label>Porta da internet<select id="wan"><option value="">Descobrir sozinho${x.auto ? ' (' + esc(x.auto) + ')' : ''}</option>${x.portas.map(p => `<option ${p.nome === x.wan ? 'selected' : ''} value="${esc(p.nome)}">${esc(p.nome)}</option>`).join('')}</select></label>
+      <label>Ligada por fibra com<select id="fibraCom"><option value="">Nenhuma</option>${r.rbs.filter(k => k.id !== id).map(k => `<option value="${esc(k.id)}" ${x.fibra && x.fibra.com === k.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
+      <label>Porta da fibra nesta RB<select id="fibraPorta"><option value="">Escolha</option>${x.portas.map(p => `<option ${x.fibra && p.nome === x.fibra.porta ? 'selected' : ''} value="${esc(p.nome)}">${esc(p.nome)}</option>`).join('')}</select></label></div>
+      <label style="margin-top:14px">Endereço da unidade (para o mapa da cidade)<input id="lend" maxlength="200" placeholder="Rua, número, cidade" value="${esc((x.loc || {}).end || '')}"></label>
+      <h3 style="margin-top:20px">Link de internet</h3><div class="campos"><label>Velocidade contratada (Mb/s)<input id="lplano" type="number" inputmode="numeric" value="${esc(L.plano || '')}"></label><label>Operadora<input id="lop" maxlength="40" value="${esc(L.operadora || '')}"></label>
+      <label>Valor por mês (R$)<input id="lvalor" maxlength="20" inputmode="decimal" value="${esc(L.valor || '')}"></label><label>Dia do vencimento<input id="lvence" type="number" inputmode="numeric" value="${esc(L.vence || '')}"></label><label>Telefone do suporte<input id="lsup" maxlength="40" inputmode="tel" value="${esc(L.suporte || '')}"></label></div>
+      <label class="chk"><input type="checkbox" id="matriz" ${r.matriz === id ? 'checked' : ''}>Esta é a matriz (fica no centro do mapa)</label><div class="lin"><button class="b" data-a="salvar">Salvar</button><button class="b2" data-a="remover">Remover esta RB do painel</button></div></section>`}`;
+    desenharG(G, h);
+    pintarVivo();
+  };
+}
+
+/* ---------- gráficos de histórico (usados na RB e no Dashboard) ---------- */
+const ultV = v => { for (let i = v.length - 1; i >= 0; i--) if (v[i] != null) return v[i]; return null; };
+function montarG(x, h) {
+  const G = [
+    ['Interface ' + (x.wan || x.auto || 'da internet') + ' · tráfego', vel, [{ n: 'Download', c: GF.verde, v: h.down }, { n: 'Upload', c: GF.amarelo, v: h.up }], 0, 1],
+    ['Latência de rede (ping)', un(' ms'), [{ n: 'Ping', c: GF.laranja, v: h.lat }], 0, 0, LIM.lat],
+    ['Perda de pacotes', un('%'), [{ n: 'Perda', c: GF.vermelho, v: h.perda }], 100, 0, LIM.perda],
+    ['Uso de CPU e memória', un('%'), [{ n: 'CPU', c: GF.azul, v: h.cpu }, { n: 'Memória', c: GF.roxo, v: h.mem }], 100, 0, LIM.cpu],
+    ['Aparelhos conectados', un(''), [{ n: 'Aparelhos', c: GF.verde, v: h.ap }]]
+  ];
+  if (h.temp.some(v => v != null)) G.push(['Temperatura da RouterBoard', un(' °C'), [{ n: 'Temperatura', c: GF.laranja, v: h.temp }], 0, 0, LIM.temp]);
+  return G;
+}
+function htmlG(G) {
+  const est = v => { const l = v.filter(k => k != null); return l.length ? [ultV(v), Math.max(...l), l.reduce((a, b) => a + b, 0)/l.length] : [null, null, null]; };
+  return `<div class="graf">${G.map((g, i) => `<section class="gp ${g[4] ? 'largo' : ''}"><h3>${esc(g[0])}</h3><div class="fig" data-g="${i}"><svg role="img" aria-label="${esc(g[0])}"></svg><div class="dica" hidden></div></div>
+    <table class="lgt"><tr><th></th><th>Atual</th><th>Máx</th><th>Média</th></tr>${g[2].map(s => { const e = est(s.v); return `<tr><td><i style="background:${s.c}"></i>${s.n}</td>${e.map(v => `<td>${g[1](v)}</td>`).join('')}</tr>`; }).join('')}</table></section>`).join('')}</div>`;
+}
+const desenharG = (G, h) => G.forEach((g, i) => grafico(tela.querySelector(`[data-g="${i}"]`), h, g[2], g[1], g[3], false, g[5]));
+
+/* ---------- DASHBOARD: tela inicial no estilo Grafana ---------- */
+let dashId = null;
+async function telaDash() {
+  const r = await resumo();
+  if (!r.rbs.length) return () => { dados = r; tela.innerHTML = '<h1>Dashboard</h1><div class="vazio"><p>Nenhuma RB ainda. Pegue o código e cole no terminal da primeira RB.</p><button class="b" data-ir="codigo" style="margin-top:14px">Pegar o código</button></div>'; };
+  const id = r.rbs.some(x => x.id === dashId) ? dashId : r.rbs.some(x => x.id === r.matriz) ? r.matriz : r.rbs[0].id; dashId = id;
+  const h = await api('historico', { id, periodo });
+  return () => {
+    const foco = document.activeElement && tela.contains(document.activeElement) && document.activeElement.tagName === 'SELECT'; if (foco) return;
+    dados = r; histRB = h; aberta = id; const x = r.rbs.find(k => k.id === id), G = montarG(x, h);
+    const fora = r.rbs.filter(k => !k.online).length;
+    tela.innerHTML = `<div class="gbar"><span class="gpath"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Geral / <b>${esc(r.empresa || 'Monitor das RBs')}</b></span>
+      <label class="gsel">RB<select id="dashRb">${r.rbs.map(k => `<option value="${esc(k.id)}" ${k.id === id ? 'selected' : ''}>${k.online ? '🟢' : '🔴'} ${esc(k.nome)}</option>`).join('')}</select></label>
+      <div class="seg" role="group" aria-label="Período">${[['24h', 'Últimas 24 h'], ['7d', '7 dias'], ['30d', '30 dias']].map(p => `<button data-p="${p[0]}" aria-pressed="${p[0] === periodo}">${p[1]}</button>`).join('')}</div>
+      <span class="sub gsel2" id="seloRB"></span><button class="b2 mini" data-rb="${esc(id)}">Abrir detalhes da RB</button></div>
+      <div class="noc" style="margin-top:8px">${r.rbs.map(k => `<button class="tl todas ${k.id === id ? 'sel' : ''}" data-dash="${esc(k.id)}"><span class="cap">Disponibilidade</span><span class="meio"><span class="nmrb">${esc(k.nome)}</span><span class="porta-st ${k.online ? 'verde' : 'verm'}">${k.online ? 'UP' : 'DOWN'}</span><small>${k.online ? (k.disp != null ? nf(k.disp, 2) + '% em 30 dias' : 'no ar') : 'fora há ' + dur((r.agora - k.ultimo)/6e4)}</small></span></button>`).join('')}</div>
+      <h2 class="dtit">${esc(x.nome)} <span id="estRB">${estado(x)}</span></h2>
+      <section id="vivoBox" class="dashbox"><div class="vivo" id="vivo" hidden></div><div class="noc" id="medBox"></div><div id="plano"></div></section>
+      ${htmlG(G)}
+      <p class="sub">${r.rbs.length} RBs monitoradas · ${fora ? fora + ' fora do ar' : 'todas no ar'} · atualiza sozinho a cada 10 segundos.</p>`;
+    $('#dashRb').onchange = e => { dashId = e.target.value; abrir(); };
+    desenharG(G, h); pintarVivo();
+  };
+}
+
+/* ---------- aparelhos e vigiados ---------- */
+const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/, ipNum = ip => ip.split('.').reduce((s, n) => s*256 + Number(n), 0);
+function codigoVigiar() {
+  const L = '/ip firewall address-list ';
+  return [L + 'remove [find list="monitor-vigiar"]', ...[...vigiar].map(([ip, n]) => `${L}add list="monitor-vigiar" address=${ip} comment="${norm(n).replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 40) || ip}"`), '/system script run monitor-rb', ''].join('\n');
+}
+async function telaAparelhos() {
+  const id = aberta, [r, l] = await Promise.all([resumo(), api('aparelhos', { id })]);
+  return () => {
+    dados = r; const x = r.rbs.find(k => k.id === id);
+    if (alvoVig !== id) { vigiar = new Map(x.vig.map(v => [v.ip, v.nome])); alvoVig = id; }
+    l.sort((a, b) => ipNum(a.ip) - ipNum(b.ip));
+    tela.innerHTML = `<button class="b2" data-a="voltarRB">Voltar</button><h1 style="margin-top:16px">Aparelhos de ${esc(x.nome)}</h1>
+      <p class="sub" style="margin-block:6px 14px">${l.filter(d => r.agora - d.visto < 2e6).length} na rede agora, ${l.length} conhecidos.${pode('admin') ? ' Marque os que a RB deve vigiar e pegue o código no fim da página.' : ''}</p>
+      <input id="busca" type="search" placeholder="Buscar por nome, IP ou MAC" aria-label="Buscar aparelho"><div id="lista" style="margin-top:14px"></div>
+      ${pode('admin') ? `<section class="bloco"><h2>Equipamentos vigiados</h2><p class="sub">Para vigiar algo que não está na lista, como o PABX do outro lado do túnel, coloque o IP aqui.</p>
+      <div class="campos"><label>Nome<input id="vn" maxlength="40" placeholder="PABX"></label><label>IP<input id="vi" inputmode="decimal" placeholder="172.16.20.254"></label></div><button class="b2" data-a="maisVig" style="margin-top:12px">Adicionar</button><div id="vig" style="margin-top:16px"></div></section>` : ''}`;
+    const lista = () => {
+      const q = norm($('#busca').value).toLowerCase(), f = l.filter(d => norm(d.nome + ' ' + d.ip + ' ' + d.mac).toLowerCase().includes(q));
+      $('#lista').innerHTML = f.map(d => `<div class="item"><span><b>${esc(d.nome || 'Sem nome')}</b>${r.agora - d.visto < 2e6 ? '' : ` <span class="sub">visto em ${dia(d.visto)} às ${hora(d.visto)}</span>`}<br><span class="sub">${esc(d.ip)} · ${esc(d.mac)} · ${esc(d.rede)}</span></span>
+        <span class="lin">${pode('tecnico') ? `<button class="b2 mini" data-nomear="${esc(d.mac)}" data-n="${esc(d.nome)}">Dar nome</button>` : ''}${pode('admin') ? `<label class="chk"><input type="checkbox" data-vig="${esc(d.ip)}" data-n="${esc(d.nome)}" ${vigiar.has(d.ip) ? 'checked' : ''}>Vigiar</label>` : ''}</span></div>`).join('') || `<p class="vazio">${l.length ? 'Nada encontrado.' : 'A lista chega junto com o próximo envio da RB. Ela precisa estar com o código novo.'}</p>`;
+    };
+    telaAparelhos.vig = () => { if ($('#vig')) $('#vig').innerHTML = [...vigiar].map(([ip, n]) => `<div class="item"><span><b>${esc(n || ip)}</b> <span class="sub">${esc(ip)}</span></span><button class="b2 mini" data-tirar="${esc(ip)}">Tirar</button></div>`).join('') + `<p style="margin-top:16px">Copie e cole no terminal da RB <b>${esc(x.nome)}</b> para valer:</p><textarea class="cod" id="cod" readonly aria-label="Código dos vigiados">${esc(codigoVigiar())}</textarea><button class="b" data-a="copiar">Copiar código</button><p class="sub" style="margin-top:10px">Ele só cria uma lista de IPs chamada monitor-vigiar. Nenhuma regra do firewall usa essa lista.</p>`; };
+    telaAparelhos.lista = lista; $('#busca').oninput = lista; lista(); telaAparelhos.vig();
+  };
+}
+
+/* ---------- busca em todas as RBs ---------- */
+async function telaBusca() {
+  if (!dados) dados = await resumo();
+  return () => {
+    tela.innerHTML = `<div class="col"><h1>Buscar aparelho</h1><p class="sub" style="margin-top:6px">Procura em todas as RBs pelo nome, IP ou MAC. Mostra também quem já saiu da rede.</p>
+      <form id="fb" class="lin" style="margin-top:14px"><input id="qb" type="search" placeholder="Ex.: impressora, 10.9.0.25 ou D4:CA" aria-label="O que procurar" style="flex:1 1 220px" value="${esc(telaBusca.q || '')}"><button class="b">Buscar</button></form><div id="res" style="margin-top:14px"></div></div>`;
+    const ir2 = async () => {
+      const q = $('#qb').value.trim(); telaBusca.q = q; if (q.length < 2) return; $('#res').innerHTML = '<p class="sub" role="status">Procurando…</p>';
+      try { const l = await api('buscar', { q }); $('#res').innerHTML = l.map(a => `<div class="item"><span><b>${esc(a.nome || 'Sem nome')}</b> · ${esc(a.rb)}<br><span class="sub">${esc(a.ip)} · ${esc(a.mac)} · ${esc(a.rede)} · ${r0(a.visto)}</span></span><button class="b2 mini" data-rb="${esc(a.id)}">Abrir RB</button></div>`).join('') || '<p class="vazio">Nada encontrado.</p>'; }
+      catch (x) { $('#res').innerHTML = `<p class="erro">${esc(limpaErro(x))}</p>`; }
+    };
+    const r0 = t => dados && dados.agora - t < 2e6 ? '<b>na rede agora</b>' : 'visto em ' + dia(t) + ' às ' + hora(t);
+    $('#fb').onsubmit = e => { e.preventDefault(); ir2(); }; if (telaBusca.q) ir2();
+  };
+}
+
+/* ---------- registro completo: tudo que as RBs anotam no log ---------- */
+const CATS = [['', 'Tudo', 'var(--ink)'], ['acesso', 'Acessos', '#4d8bff'], ['falha', 'Falhas', '#ff3b5c'], ['aviso', 'Avisos', '#ffb020'], ['interface', 'Portas', '#00f0ff'], ['dhcp', 'DHCP', '#2bff9a'], ['vpn', 'VPN e túneis', '#b36bff'], ['firewall', 'Firewall', '#ff7a45'], ['sistema', 'Sistema', '#8d9ab0']];
+const filtroReg = { id: '', cat: '', q: '', dias: 1 };
+async function telaRegistro() {
+  if (!dados) dados = await resumo();
+  const f = filtroReg, r = await api('registro', { id: f.id, cat: f.cat, q: f.q, dias: f.dias });
+  return () => {
+    const cor = Object.fromEntries(CATS.map(c => [c[0], c[2]])), nomeC = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
+    tela.innerHTML = `<div class="col" style="max-width:none"><h1>Registro completo</h1><p class="sub" style="margin-top:6px">Tudo que as RBs anotam: quem entrou, senha errada, falhas, portas que caíram e voltaram, DHCP, VPN, firewall e sistema. Chega a cada minuto e fica guardado por 30 dias.</p>
+      <div class="lin" style="margin-top:14px;align-items:end"><label style="margin:0">RB<select id="regRb"><option value="">Todas as RBs</option>${dados.rbs.map(k => `<option value="${esc(k.id)}" ${k.id === f.id ? 'selected' : ''}>${esc(k.nome)}</option>`).join('')}</select></label>
+      <label style="margin:0">Período<select id="regDias">${[[1, 'Últimas 24 horas'], [7, 'Últimos 7 dias'], [30, 'Últimos 30 dias']].map(d => `<option value="${d[0]}" ${d[0] === f.dias ? 'selected' : ''}>${d[1]}</option>`).join('')}</select></label>
+      <form id="regF" class="lin" style="flex:1 1 240px;margin:0"><input id="regQ" type="search" placeholder="Procurar: admin, ether5, 10.0.0.50…" value="${esc(f.q)}" style="flex:1"><button class="b">Procurar</button></form></div>
+      <div class="chips" style="margin-top:14px">${CATS.map(c => `<button class="chip ${c[0] === f.cat ? 'on' : ''}" data-cat="${c[0]}" style="min-height:36px;${c[0] === f.cat ? 'border-color:' + c[2] : ''}"><i style="background:${c[2]}"></i>${c[1]} <b>${nf(c[0] ? r.cont[c[0]] || 0 : r.total)}</b></button>`).join('')}</div>
+      <div class="lin" style="margin-top:10px"><button class="b2 mini" data-a="regCsv">Baixar planilha (CSV)</button><span class="sub">${r.linhas.length < r.total && !f.cat ? 'Mostrando as ' + r.linhas.length + ' mais novas.' : ''}</span></div>
+      ${r.linhas.length ? `<div class="scroll" style="margin-top:8px"><table class="pilha reg"><thead><tr><th>Quando</th><th>RB</th><th>Tipo</th><th>O que aconteceu</th></tr></thead><tbody>${r.linhas.map(l => `<tr><td style="white-space:nowrap">${dia(l.t)} ${new Date(l.t).toLocaleTimeString('pt-BR')}</td><td data-l="RB">${esc(l.rb)}</td><td data-l="Tipo"><span class="chip" style="min-height:0;padding:2px 8px"><i style="background:${cor[l.cat] || '#888'}"></i>${nomeC[l.cat] || esc(l.cat)}</span></td><td data-l="O que aconteceu">${esc(l.msg)}<br><span class="sub">${esc(l.top)}</span></td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="vazio" style="margin-top:14px">Nada registrado com esse filtro. O registro começa a chegar depois de colar o código novo nas RBs.</p>'}</div>`;
+    telaRegistro.ult = r.linhas;
+    $('#regRb').onchange = e => { f.id = e.target.value; abrir(); }; $('#regDias').onchange = e => { f.dias = Number(e.target.value); abrir(); };
+    $('#regF').onsubmit = e => { e.preventDefault(); f.q = $('#regQ').value.trim(); abrir(); };
+  };
+}
+
+/* ---------- assistente de IA ---------- */
+let conversaIA = [];
+async function telaIA() {
+  if (!dados) dados = await resumo();
+  return () => {
+    const SUG = ['Como está a rede agora?', 'Qual RB mais caiu nos últimos dias?', 'Tem alguma RB com problema escondido?', 'O que falta monitorar em cada RB?', 'Por que a internet pode estar lenta?', 'Faça o resumo para a diretoria'];
+    tela.innerHTML = `<div class="col"><h1>Assistente de IA</h1><p class="sub" style="margin-top:6px">Pergunte qualquer coisa sobre as RBs. Ele lê a situação de todas agora e o que aconteceu nos últimos dias. Também responde no Telegram: é só escrever a pergunta para o robô dos avisos.</p>
+      <div class="sug">${SUG.map(q => `<button class="b2" data-perg="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <form id="fia" class="lin" style="margin-top:14px"><input id="qia" placeholder="Escreva a pergunta…" aria-label="Pergunta" autocomplete="off" style="flex:1 1 220px" value="${esc(telaIA.q || '')}"><button class="b">Perguntar</button></form>
+      ${conversaIA.length ? '<button class="b2 mini" data-a="limparIA" style="margin-top:10px">Começar conversa nova</button>' : ''}</div>`;
+    telaIA.q = '';
+    const pintar = () => { $('#chat').innerHTML = conversaIA.map(m => `<div class="msg ${m.ia ? 'ia' : 'eu'}">${m.ia ? '<b>🤖 </b>' + esc(m.t).replace(/\x60([^\x60\n]+)\x60/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>') + (m.conf || []).map(c => `<div class="lin" style="margin-top:10px"><span>⚠️ ${esc(c.texto)}</span>${pode('admin') ? `<button class="b mini" data-conf="${c.cid}">Confirmar</button><button class="b2 mini" data-canc="${c.cid}">Cancelar</button>` : '<span class="sub">(só o administrador confirma)</span>'}</div>`).join('') : esc(m.t)}</div>`).join(''); };
+    telaIA.perguntar = async q => {
+      q = String(q || '').trim(); if (!q) return; const hist = conversaIA.slice(-6);
+      conversaIA.push({ t: q }); pintar(); $('#chat').insertAdjacentHTML('beforeend', '<p class="sub" id="pensando" role="status">Pensando…</p>'); $('#qia').value = '';
+      try { const r = await api('perguntarIA', { pergunta: q, historico: hist }); conversaIA.push({ t: r.resposta, ia: 1, conf: r.confirmar || [] }); }
+      catch (x) { conversaIA.push({ t: limpaErro(x), ia: 1 }); }
+      if (aba === 'ia') { pintar(); const u = $('#chat').lastElementChild; if (u) u.scrollIntoView({ block: 'nearest' }); }
+    };
+    pintar();
+    $('#fia').onsubmit = e => { e.preventDefault(); telaIA.perguntar($('#qia').value); };
+    const pend = telaIA.pend; telaIA.pend = ''; if (pend) telaIA.perguntar(pend);
+  };
+}
+
+/* ---------- mapa ---------- */
+let mapaCidade = false, mapaL = null;
+function carregarLeaflet() {
+  if (window.L) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.append(c);
+    const j = document.createElement('script'); j.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; j.onload = ok; j.onerror = () => no(new Error('Não consegui carregar o mapa.')); document.head.append(j);
+  });
+}
+async function telaCidade(r) {
+  const com = r.rbs.filter(x => x.loc);
+  tela.innerHTML = `<div class="topo"><h1>Mapa da cidade</h1>${segMapa()}</div><p class="sub" style="margin-bottom:10px">${selo()}</p>` + (com.length ? '<div id="cidade" style="height:clamp(420px,66vh,720px);border-radius:18px;overflow:hidden;border:1px solid var(--linha)"></div>' : '<p class="vazio">Nenhuma unidade com endereço. Abra a RB no Painel, vá em Ajustes e coloque o endereço da unidade.</p>') + (com.length < r.rbs.length && com.length ? `<p class="sub" style="margin-top:8px">Sem endereço: ${r.rbs.filter(x => !x.loc).map(x => esc(x.nome)).join(', ')}.</p>` : '');
+  if (!com.length) return;
+  await carregarLeaflet();
+  const el = $('#cidade'); if (!el) return;
+  if (mapaL) { try { mapaL.remove(); } catch (e) {} }
+  mapaL = L.map(el, { attributionControl: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapaL);
+  const pts = com.map(x => {
+    const cor = !x.online ? '#ff4f5a' : problemas(x).length ? '#f5a524' : '#2bd98f';
+    const m = L.circleMarker([x.loc.lat, x.loc.lng], { radius: 11, color: '#0a0e13', weight: 3, fillColor: cor, fillOpacity: 1 }).addTo(mapaL);
+    m.bindTooltip(x.nome + (x.online ? '' : ' (fora)'), { permanent: true, direction: 'top', offset: [0, -10] });
+    m.on('click', () => { aba = 'painel'; sub = null; aberta = x.id; abrir().then(puxar); });
+    return [x.loc.lat, x.loc.lng];
+  });
+  pts.length > 1 ? mapaL.fitBounds(pts, { padding: [50, 50] }) : mapaL.setView(pts[0], 14);
+}
+const segMapa = () => `<div class="seg" role="group" aria-label="Tipo de mapa"><button data-mapa="0" aria-pressed="${!mapaCidade}">Rede</button><button data-mapa="1" aria-pressed="${mapaCidade}">Cidade</button></div>`;
+let verDisp = true;
+const ICD = { unifi: '📶', ap: '📡', sw: '🔀', rb: '🛜', cam: '📹', vig: '👁️', outro: '💻' };
+const tipoDisp = v => { const t = [v.nome, v.tipo, v.modelo].join(' ');
+  return /unifi|ubiquiti|\bua?p\b|u6|u7|uap|nanohd|ac-?(lite|pro|lr)/i.test(t) ? 'unifi' : /\bap\b|access.?point|eap|omada|aruba|ruckus|wap|wifi|antena|litebeam|nanostation/i.test(t) ? 'ap'
+    : /switch|crs|css|\bsw|sg[0-9]|tl-sg|catalyst/i.test(t) ? 'sw' : /dvr|nvr|camer|cam\b|hikvision|intelbras|dahua/i.test(t) ? 'cam' : /mikrotik|routeros|rb[0-9]|hap|hex|ccr/i.test(t) ? 'rb' : 'outro'; };
+async function telaMapa() {
+  const r = await resumo();
+  if (mapaCidade) return () => { dados = r; telaCidade(r).catch(e => avisar(limpaErro(e))); };
+  return () => {
+    dados = r; const mt = r.rbs.find(x => x.id === r.matriz), out = r.rbs.filter(x => x !== mt);
+    tela.innerHTML = `<div class="topo" style="margin-bottom:0"><h1>Mapa da rede</h1>${segMapa()}</div><p class="sub" style="margin-top:6px">${selo()}</p><p class="leg" style="margin-block:8px 12px"><span><i style="background:var(--ok)"></i>Túnel funcionando</span><span><i style="background:var(--mau)"></i>Caído</span><span><i style="background:var(--s1)"></i>Fibra</span></p><div class="lin" style="margin-bottom:10px"><button class="b2 mini" data-a="verDisp" aria-pressed="${verDisp}">${verDisp ? 'Esconder aparelhos ligados' : 'Mostrar aparelhos ligados (UniFi, APs, switches)'}</button></div>
+      ${mt || !r.rbs.length ? '' : `<p class="vazio">Escolha qual RB é a matriz: abra a RB no Painel, vá em Ajustes e marque "Esta é a matriz".</p>`}<div class="mapa"><svg aria-hidden="true"></svg></div>`;
+    const m = tela.querySelector('.mapa'), svg = m.querySelector('svg'), no = x => { const p = problemas(x); return `<button data-rb="${esc(x.id)}" class="${x === mt ? 'mat ' : ''}${x.online ? '' : 'cai'}"><b>${esc(x.nome)}</b>${!x.online ? '<span class="fora">fora do ar</span>' : p.length ? `<span class="${x === mt ? '' : 'fora'}">${esc(p[0])}${p.length > 1 ? ' +' + (p.length - 1) : ''}</span>` : vazio(x.lat) ? 'funcionando' : 'ping ' + un(' ms')(x.lat)}</button>`; };
+    m.insertAdjacentHTML('beforeend', (mt ? [mt] : []).concat(out).map(no).join(''));
+    const b = {}; m.querySelectorAll('button').forEach(k => { b[k.dataset.rb] = k; });
+    // aparelhos que cada RB enxerga na rede (UniFi, APs, switches) e os equipamentos vigiados
+    const devs = {}; if (verDisp) r.rbs.forEach(x => { const l = ((x.saude || {}).viz || []).map(v => ({ n: v.nome || v.ip || 'sem nome', ip: v.ip, k: tipoDisp(v), porta: v.porta, ok: x.online }))
+      .concat(x.vig.filter(v => !((x.saude || {}).viz || []).some(z => z.ip === v.ip)).map(v => ({ n: v.nome, ip: v.ip, k: 'vig', ok: x.online && !v.fora }))); devs[x.id] = l.slice(0, 8); devs[x.id].mais = Math.max(0, l.length - 8); });
+    if (verDisp) tela.insertAdjacentHTML('beforeend', `<section class="bloco"><h2>Aparelhos ligados em cada RB</h2><p class="sub" style="margin-top:6px">UniFi, APs, switches e outras RBs que anunciam o nome na rede,, mais os equipamentos vigiados.</p>${r.rbs.map(x => devs[x.id] && devs[x.id].length ? `<h3 style="margin-top:16px">${esc(x.nome)}</h3>` + ((x.saude || {}).viz || []).map(v => ({ n: v.nome || v.ip, ip: v.ip, k: tipoDisp(v), porta: v.porta, mod: [v.tipo, v.modelo].filter(Boolean).join(' '), ok: x.online })).concat(x.vig.filter(v => !((x.saude || {}).viz || []).some(z => z.ip === v.ip)).map(v => ({ n: v.nome, ip: v.ip, k: 'vig', mod: 'vigiado', ok: x.online && !v.fora }))).map(d => `<div class="item"><span>${ICD[d.k]} <b>${esc(d.n)}</b><br><span class="sub">${esc(d.ip || '')}${d.porta ? ' · porta ' + esc(d.porta) : ''}${d.mod ? ' · ' + esc(d.mod) : ''}</span></span><span class="st ${d.ok ? '' : 'fora'}">${d.ok ? ICO.ok + 'Visto agora' : ICO.mau + 'Sem resposta'}</span></div>`).join('') : '').join('') || '<p class="sub" style="margin-top:8px">Nenhum aparelho anunciado ainda. Aparece depois de colar o código novo nas RBs.</p>'}</section>`);
+    if (verDisp) { m.classList.add('comdisp'); m.insertAdjacentHTML('beforeend', Object.keys(devs).map(id => devs[id].map((d, i) => `<button class="dev ${d.ok ? '' : 'cai'}" data-rb="${esc(id)}" data-dv="${esc(id)}|${i}" title="${esc(d.n)} · ${esc(d.ip || '')}${d.porta ? ' · porta ' + esc(d.porta) : ''}"><span class="di">${ICD[d.k]}</span><span>${esc(d.n.length > 16 ? d.n.slice(0, 15) + '…' : d.n)}</span></button>`).join('') + (devs[id].mais ? `<button class="dev mais" data-rb="${esc(id)}" data-dv="${esc(id)}|m">+${devs[id].mais}</button>` : '')).join('')); }
+    m._d = () => {
+      const W = m.clientWidth, H = m.clientHeight, P = {}; if (!W) return;
+      if (mt) P[mt.id] = [W/2, H/2];
+      const enc = verDisp && W >= 600 ? .66 : 1;
+      out.forEach((x, i) => { const a = -Math.PI/2 + (i + (out.length % 2 ? 0 : .5))*2*Math.PI/out.length; P[x.id] = [W/2 + Math.cos(a)*(W/2 - Math.min(110, Math.max(58, W*.16)))*enc, H/2 + Math.sin(a)*(H/2 - 50)*enc]; });
+      if (!mt && out.length === 1) P[out[0].id] = [W/2, H/2];
+      Object.keys(P).forEach(k => { b[k].style.left = P[k][0] + 'px'; b[k].style.top = P[k][1] + 'px'; });
+      let fios = '';
+      if (W >= 600) Object.keys(devs).forEach(id => { const c = P[id]; if (!c) return; const l = devs[id].concat(devs[id].mais ? [{ mais: 1 }] : []), n = l.length; if (!n) return;
+        const base = id === (mt && mt.id) ? Math.PI/2 : Math.atan2(c[1] - H/2, c[0] - W/2), abre = id === (mt && mt.id) ? Math.PI*1.2 : Math.min(Math.PI*1.4, .7 + n*.34), R0 = W < 600 ? 78 : 128;
+        l.forEach((d, i) => { const a = base + (n > 1 ? (i/(n - 1) - .5)*abre : 0), R = R0 + (n > 3 && i % 2 ? (W < 600 ? 26 : 44) : 0), q = [Math.max(46, Math.min(W - 46, c[0] + Math.cos(a)*R)), Math.max(18, Math.min(H - 18, c[1] + Math.sin(a)*R))];
+          const e = m.querySelector(`[data-dv="${CSS.escape(id + '|' + (d.mais ? 'm' : i))}"]`); if (e) { e.style.left = q[0] + 'px'; e.style.top = q[1] + 'px'; }
+          fios += `<line x1="${c[0]}" y1="${c[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${d.mais || d.ok ? 'var(--sub)' : 'var(--mau)'}" stroke-width="1.2" opacity=".55" ${d.ok || d.mais ? '' : 'stroke-dasharray="4 4"'}/>`; }); });
+      const li = (p, q, c, e) => `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${c}" stroke-width="3" ${e || ''}/>`;
+      svg.innerHTML = (mt ? out.map(x => { const t = x.portas.filter(p => p.tunel && !p.desligada), ruim = !x.online || !mt.online || (t.length && t.every(p => !p.ativa)); return li(P[mt.id], P[x.id], ruim ? 'var(--mau)' : t.length ? 'var(--ok)' : 'var(--linha)', ruim ? 'stroke-dasharray="7 6"' : ''); }).join('') : '') +
+        r.rbs.filter(x => x.fibra && P[x.fibra.com]).map(x => { const p = x.portas.find(k => k.nome === x.fibra.porta), ok = x.online && p && p.ativa; return li(P[x.id], P[x.fibra.com], ok ? 'var(--s1)' : 'var(--mau)', ok ? '' : 'stroke-dasharray="7 6"'); }).join('') + fios;
+    };
+    m._d(); obs.observe(m);
+  };
+}
+
+/* ---------- modo TV ---------- */
+let som = null, foraAntes = null, trava = null;
+function apitar() { if (!som) return; try { [0, .35, .7].forEach(t => { const o = som.createOscillator(), g = som.createGain(); o.frequency.value = 880; o.connect(g); g.connect(som.destination); g.gain.setValueAtTime(.25, som.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, som.currentTime + t + .3); o.start(som.currentTime + t); o.stop(som.currentTime + t + .32); }); } catch (e) {} }
+function ligarTV() {
+  try { som = som || new AudioContext(); som.resume(); } catch (e) {}
+  try { const p = document.documentElement.requestFullscreen(); if (p) p.catch(() => {}); } catch (e) {}
+  try { navigator.wakeLock.request('screen').then(w => { trava = w; }).catch(() => {}); } catch (e) {}
+}
+function pararTV() { $('#tv').hidden = true; foraAntes = null; try { if (document.fullscreenElement) document.exitFullscreen(); if (trava) trava.release(); } catch (e) {} trava = null; }
+async function telaTV() {
+  const r = await resumo();
+  return () => {
+    dados = r; const F = r.rbs.flatMap(x => x.online ? problemas(x).map(p => x.nome + ': ' + p) : [x.nome]), fora = r.rbs.filter(x => !x.online).length;
+    if (foraAntes && F.some(k => !foraAntes.includes(k))) apitar(); foraAntes = F;
+    tela.innerHTML = ''; $('#tv').hidden = false;
+    $('#tv').innerHTML = `<div class="cabtv"><h1>${fora ? (fora === 1 ? '1 RB fora do ar' : fora + ' RBs fora do ar') : F.length ? 'Atenção em ' + F.length + (F.length > 1 ? ' pontos' : ' ponto') : 'Tudo funcionando'}</h1><span class="lin"><span>${selo()}</span><button class="b2 mini" data-a="sair">Sair</button></span></div>
+      <div class="gtv">${r.rbs.slice().sort((a, b) => a.online - b.online || problemas(b).length - problemas(a).length || a.nome.localeCompare(b.nome)).map(x => { const p = problemas(x); return `<div class="ctv ${x.online ? '' : 'cai'}"><div class="nome">${esc(x.nome)}</div>${x.online ? (p.length ? `<span class="st fora">${ICO.mau}${esc(p.join(', '))}</span>` : estado(x)) : `<span class="st">${ICO.mau}Fora há ${dur((r.agora - x.ultimo)/6e4)}</span>`}
+      <div class="lin" style="gap:8px 2.2vw">${x.online ? `<span><span class="num">${vel(x.down)}</span><br>download</span><span><span class="num">${vazio(x.lat) ? '–' : un(' ms')(x.lat)}</span><br>ping</span><span><span class="num">${un('')(x.ap)}</span><br>aparelhos</span>` : `<span>Último contato às ${hora(x.ultimo)}</span>`}</div>${spark(x)}${faixa(x)}</div>`; }).join('')}</div>`;
+  };
+}
+
+/* ---------- quedas e chamados ---------- */
+const TIPOS = { queda: 'RB fora do ar', reinicio: 'Reinício', link: 'Troca de link', tunel: 'Túnel', porta: 'Porta', equip: 'Equipamento', conflito: 'Conflito de IP', novo: 'Aparelho novo', limite: 'Limite', acesso: 'Acesso à RB', senha: 'Senha errada', config: 'Configuração mudou', log: 'Log da RB', velocidade: 'Velocidade baixa', pool: 'DHCP', fibra: 'Sinal da fibra', cabo: 'Erros no cabo', anomalia: 'Fora do normal' };
+let verCh = false, chs = [];
+const segQ = () => `<div class="seg" role="group" aria-label="Ver"><button data-ch="0" aria-pressed="${!verCh}">Quedas</button><button data-ch="1" aria-pressed="${verCh}">Chamados</button></div>`;
+async function telaQuedas() {
+  if (!dados) dados = await resumo();
+  if (verCh) { const l = await api('chamados'); return () => { chs = l; tela.innerHTML = `<div class="topo"><h1>Chamados na operadora</h1>${segQ()}</div>${pode('tecnico') ? '<button class="b" data-a="novoCh" style="margin-bottom:16px">Novo chamado</button>' : ''}` + (l.map(c => `<div class="item"><span><b>${esc(c.rb)}</b> · ${esc(c.operadora)}${c.protocolo ? ' · protocolo ' + esc(c.protocolo) : ' · sem protocolo'}<br><span class="sub">${c.ev ? esc(c.ev) + ' · ' : ''}aberto em ${dia(c.aberto)} às ${hora(c.aberto)}${c.resolvido ? ', resolvido em ' + dia(c.resolvido) + ' às ' + hora(c.resolvido) : ''} · ${esc(c.quem)}${c.obs ? '<br>' + esc(c.obs) : ''}</span></span><span class="lin"><span class="tag ${c.situacao === 'Aberto' ? 'fora' : 'sub'}">${esc(c.situacao)}</span>${pode('tecnico') ? `<button class="b2 mini" data-editch="${c.n}">Editar</button>` : ''}</span></div>`).join('') || '<p class="vazio">Nenhum chamado anotado.</p>'); }; }
+  const com = !!telaQuedas.portas, l = await api('eventos', { portas: com });
+  return () => { tela.innerHTML = `<div class="topo"><h1>Quedas e avisos</h1>${segQ()}</div><label class="chk" style="margin-bottom:8px"><input type="checkbox" id="comPortas" ${com ? 'checked' : ''}>Mostrar também portas, aparelhos novos, acessos e o log da RB</label>` +
+    (l.length ? l.map(e => `<div class="ev"><span class="sub q">${dia(e.t)} às ${hora(e.t)}</span><span><b>${esc(e.rb)}</b> · ${TIPOS[e.tipo] || ''}${e.alvo && e.tipo !== 'link' ? ' ' + esc(e.alvo) : ''}<br><span class="sub">${esc(e.detalhe)}</span>${/queda|tunel|link/.test(e.tipo) && pode('tecnico') ? `<br><button class="b2 mini" style="margin-top:6px" data-evch="${esc(e.id)}" data-ev="${esc((TIPOS[e.tipo]) + ' em ' + dia(e.t) + ' às ' + hora(e.t))}">Anotar chamado</button>` : ''}</span><span class="n">${/conflito|novo|link|reinicio|acesso|senha|config|log|velocidade/.test(e.tipo) ? '' : e.min !== '' ? dur(e.min) : `<b class="fora">${e.tipo === 'limite' ? 'ainda alto' : 'ainda fora'}</b>`}</span></div>`).join('') : '<p class="vazio">Nenhuma queda registrada até agora.</p>'); };
+}
+async function editarChamado(c) {
+  const v = await perguntar(c.n ? 'Chamado ' + c.n : 'Novo chamado', `${c.ev ? `<p class="sub">${esc(c.ev)}</p>` : ''}${c.n || c.id ? '' : `<label>RB<select name="id">${dados.rbs.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></label>`}
+    <label>Operadora<input name="operadora" maxlength="40" value="${esc(c.operadora || ((dados.rbs.find(x => x.id === c.id) || {}).link || {}).operadora || 'Vivo')}"></label>${((dados.rbs.find(x => x.id === c.id) || {}).link || {}).suporte ? `<p class="sub">Suporte: <b>${esc(dados.rbs.find(x => x.id === c.id).link.suporte)}</b></p>` : ''}<label>Protocolo<input name="protocolo" maxlength="60" value="${esc(c.protocolo)}"></label>
+    <label>Situação<select name="situacao"><option>Aberto</option><option ${c.situacao === 'Resolvido' ? 'selected' : ''}>Resolvido</option></select></label><label>O que aconteceu e como resolveu<textarea name="obs" maxlength="1000">${esc(c.obs)}</textarea></label>`);
+  if (!v) return;
+  try { await api('salvarChamado', { n: c.n, id: c.id, ev: c.ev, ...v }); avisar('Chamado salvo.'); verCh = true; aba = 'quedas'; abrir(); } catch (e) { erroCurto(e); }
+}
+
+/* ---------- configurações ---------- */
+let cf = null, achados = [], cmdAchados = [];
+async function telaConfig() {
+  const c = await api('config');
+  return () => {
+    cf = c; const k = c.cfg, L = k.limites;
+    const ck = (id, v, t) => `<label class="chk"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}>${t}</label>`;
+    tela.innerHTML = `<div class="col"><h1>Configurações</h1>
+    <section class="bloco form"><h2>Avisos no Telegram</h2>${c.telegram ? `<p>Robô ligado. Recebem os avisos: <b>${k.tgChats.map(x => esc(x.nome)).join(', ') || 'ninguém ainda'}</b></p>` : `<ol><li>No Telegram, procure <b>@BotFather</b> e mande <b>/newbot</b>.</li><li>Escolha um nome para o robô. O BotFather responde com um código.</li><li>Cole o código aqui e toque em Ligar.</li></ol>`}
+      <label>${c.telegram ? 'Trocar o código do robô' : 'Código do robô'}<input id="tk" type="password" autocomplete="off"></label><div class="lin"><button class="b${c.telegram ? '2' : ''}" data-a="ligarTg">${c.telegram ? 'Trocar' : 'Ligar'}</button>${c.telegram ? '<button class="b" data-a="buscarTg">Procurar quem vai receber</button>' : ''}</div>
+      ${c.telegram ? '<p class="sub">Cada pessoa precisa abrir o robô e mandar "oi" antes. Para um grupo, coloque o robô no grupo e mande /oi.</p><div id="tg"></div><h3 style="margin-top:8px">Comandos</h3><p class="sub">Liga os comandos /status, /quedas e /buscar. Quem está na lista acima pode perguntar ao robô a qualquer hora.</p><button class="b2" data-a="comandosTg">Ligar comandos</button>' : ''}</section>
+    <section class="bloco form"><h2>Robô de comandos (controle das RBs)</h2><p class="sub">É um segundo robô do Telegram, só para mandar ordens às RBs. As RBs leem direto dele. Crie outro no @BotFather (/newbot), cole o código aqui e libere só as pessoas de confiança.</p>
+      ${c.cmdLigado ? `<p>Robô <b>@${esc(c.cmdBot)}</b> ligado. Podem mandar ordens: <b>${(k.cmdChats || []).map(x => esc(x.nome)).join(', ') || 'ninguém ainda'}</b></p><p class="sub">Se você não escolher ninguém, valem automaticamente as pessoas que recebem os avisos no Telegram.</p>` : ''}
+      <label>${c.cmdLigado ? 'Trocar o código do robô de comandos' : 'Código do robô de comandos'}<input id="tkc" type="password" autocomplete="off"></label>
+      <div class="lin"><button class="b${c.cmdLigado ? '2' : ''}" data-a="ligarCmd">${c.cmdLigado ? 'Trocar' : 'Ligar'}</button>${c.cmdLigado ? '<button class="b" data-a="buscarCmd">Escolher quem pode mandar ordens</button>' : ''}</div><div id="cmdl"></div>
+      <p class="sub">Cada pessoa abre o robô e manda "oi" antes. Só conversa direta: grupo não é aceito, para ninguém de fora mandar ordem. <b>Depois de mudar quem pode, cole o código novo nas RBs.</b></p></section>
+    <section class="bloco form"><h2>Assistente de IA</h2>${c.ia ? '<p><b>Ligado.</b> Responde no painel (Assistente IA) e no robô dos avisos do Telegram, e manda a análise junto com o resumo das 8h.</p>' : '<ol><li>Entre em <b>aistudio.google.com/apikey</b> com o seu Gmail.</li><li>Toque em <b>Create API key</b> (é grátis) e copie a chave, que começa com AIza.</li><li>Cole aqui e toque em Ligar.</li></ol>'}
+      <label>${c.ia ? 'Trocar a chave' : 'Chave do assistente'}<input id="chia" type="password" autocomplete="off"></label><div class="lin"><button class="b${c.ia ? '2' : ''}" data-a="salvarIA">${c.ia ? 'Trocar' : 'Ligar'}</button></div>
+      <p class="sub">A chave fica guardada no sistema. Não mande ela por mensagem para ninguém.</p></section>
+    <section class="bloco form"><h2>GER·CONTROL</h2><p class="sub">Abre ordem de manutenção sozinho só quando uma RB cai (queda de link), no máximo uma por unidade a cada 6 horas. Equipamento parado, energia e os outros avisos vão só pelo Telegram.</p>
+      <label>Link do GER·CONTROL (termina em /exec)<input id="gerUrl" value="${esc(k.gerUrl)}"></label><label>Chave combinada com o GER·CONTROL<input id="gerChave" value="${esc(k.gerChave)}"></label>
+      <div class="lin"><button class="b2" data-a="testarGer">Abrir ordem de teste</button></div></section>
+    <section class="bloco form"><h2>Teste de velocidade</h2>${ck('velAtivo', k.velAtivo !== false, 'Testar a internet de cada RB a cada 6 horas')}<p class="sub">Cada teste baixa 50 MB. Mudou aqui? Cole o código novo nas RBs.</p></section>
+    <section class="bloco form"><h2>Avisos no WhatsApp</h2><p class="sub">Gratuito, pelo CallMeBot. Cada pessoa faz uma vez: entre em callmebot.com, siga "WhatsApp" e mande a mensagem de autorização para o número que aparece lá. A resposta traz a chave (apikey).</p>
+      <div id="wl">${(k.whats || []).map(w => `<div class="campos wz" style="margin:0"><label>Número com DDI e DDD<input class="wf" inputmode="tel" value="${esc(w.fone)}"></label><label>Chave<input class="wk" value="${esc(w.chave)}"></label></div>`).join('')}</div>
+      <div class="lin"><button class="b2" data-a="maisWhats">Adicionar número</button></div></section>
+    <section class="bloco form"><h2>Segurança</h2>${ck('doisFatores', k.doisFatores, 'Pedir um código por e-mail quando um administrador entrar')}<p class="sub">O código vai para o e-mail do usuário. Para o admin, vai para o primeiro e-mail dos avisos. Teste antes de sair: abra o painel em outra aba e entre de novo.</p></section>
+    <section class="bloco form"><h2>Avisos por e-mail</h2>${ck('emailAtivo', k.emailAtivo, 'Mandar os avisos por e-mail')}<label>E-mails, separados por vírgula<input id="emails" value="${esc(k.emails)}" placeholder="${esc(c.email)}"></label></section>
+    <section class="bloco form"><h2>Outros avisos</h2>${ck('avisarNovo', k.avisarNovo, 'Avisar quando aparecer aparelho novo na rede')}${ck('avisarLogin', k.avisarLogin, 'Avisar cada vez que alguém entrar numa RB')}${ck('resumoAtivo', k.resumoAtivo, 'Mandar o resumo da rede todo dia às 8h')}${ck('iaAuto', k.iaAuto !== false, 'Conserto automático: se um túnel cair e não voltar em 2 minutos, o sistema religa sozinho e avisa')}${ck('semanalAtivo', k.semanalAtivo !== false, 'Toda segunda às 8h, a IA manda o relatório da semana (precisa do assistente ligado)')}<p class="sub">Senha errada várias vezes, mudança de configuração e atualização do RouterOS sempre aparecem no painel.</p></section>
+    <section class="bloco form"><h2>Meta de tempo no ar</h2><label>Meta de cada unidade (%)<input id="meta" inputmode="decimal" value="${String(k.meta).replace('.', ',')}"></label><p class="sub">Exemplo: 99,5% no mês deixa cerca de 3 horas e meia fora do ar. O painel e o relatório mostram quem cumpriu.</p></section>
+    <section class="bloco form"><h2>Avisar quando passar de</h2><div class="campos" style="margin:0"><label>Processador (%)<input id="lcpu" type="number" inputmode="numeric" value="${L.cpu}"></label><label>Temperatura (°C)<input id="ltemp" type="number" inputmode="numeric" value="${L.temp}"></label><label>Ping (ms)<input id="llat" type="number" inputmode="numeric" value="${L.lat}"></label><label>Pacotes perdidos (%)<input id="lperda" type="number" inputmode="numeric" value="${L.perda}"></label></div><p class="sub">O aviso sai depois de uns 15 minutos acima do limite. Coloque 0 para desligar.</p></section>
+    <section class="bloco form"><h2>Backup das RBs</h2><p class="sub">Gmail que as RBs usam para mandar o backup. Salvando aqui, o código de Adicionar RB já sai com ele, para colar em todas as RBs.</p>
+      <label>Gmail das RBs<input id="smtpE2" type="email" autocomplete="off" value="${esc(c.smtp)}"></label><label>Senha de app${c.smtp ? ' (deixe vazio para manter a salva)' : ''}<input id="smtpS2" type="password" autocomplete="off"></label>
+      <div class="lin"><button class="b2" data-a="salvarSmtp">Salvar Gmail das RBs</button>${c.smtp ? '<button class="b2" data-a="apagarSmtp">Apagar</button>' : ''}</div><p class="sub">A senha fica guardada no sistema e só aparece dentro do código da RB, que só o admin vê.</p></section>
+    <section class="bloco form"><h2>Relatório mensal</h2>${ck('relatorioAtivo', k.relatorioAtivo, 'Mandar o PDF todo dia 1º')}<label>Nome da empresa<input id="empresa" maxlength="80" value="${esc(k.empresa)}"></label><label>E-mails do relatório<input id="emailsRelatorio" value="${esc(k.emailsRelatorio)}" placeholder="os mesmos dos avisos"></label>
+      ${c.logo ? `<img src="${esc(c.logo)}" alt="Logo" style="max-height:70px;max-width:220px;background:#fff;padding:6px;border-radius:6px">` : ''}<label>Logo (PNG ou JPG)<input type="file" id="logo" accept="image/png,image/jpeg"></label></section>
+    <div class="lin" style="margin-top:24px"><button class="b" data-a="salvarCfg">Salvar configurações</button><button class="b2" data-a="testar">Mandar aviso de teste</button></div>
+    <section class="bloco"><h2>Usuários</h2><p class="sub" style="margin-bottom:12px">O <b>admin</b> usa a senha que está no código. As outras pessoas tocam em "Fazer cadastro" na tela de entrada e aparecem aqui para você liberar.</p>${c.usuarios.map(u => `<div class="item"><span><b>${esc(u.nome)}</b><br><span class="sub">${esc(u.login)} · ${esc(u.email || 'sem e-mail')}<br>${u.pend ? '' : PAPEL[u.papel] + (u.avisos ? ', recebe avisos' : '')}</span>${u.pend ? '<span class="tag fora">Esperando liberação</span>' : ''}</span><span class="lin"><button class="${u.pend ? 'b' : 'b2'} mini" data-edu="${esc(u.login)}">${u.pend ? 'Liberar' : 'Editar'}</button><button class="b2 mini" data-delu="${esc(u.login)}">${u.pend ? 'Recusar' : 'Remover'}</button></span></div>`).join('')}<button class="b2" data-edu="" style="margin-top:12px">Novo usuário</button></section></div>`;
+  };
+}
+const PAPEL = { ver: 'só olha', tecnico: 'olha e anota chamados', admin: 'faz tudo' };
+const lerForm = () => ({ velAtivo: $('#velAtivo').checked, gerUrl: $('#gerUrl').value, gerChave: $('#gerChave').value, doisFatores: $('#doisFatores').checked, whats: [...document.querySelectorAll('.wz')].map(z => ({ fone: z.querySelector('.wf').value, chave: z.querySelector('.wk').value })).filter(w => w.fone.trim() || w.chave.trim()), meta: $('#meta').value, emailAtivo: $('#emailAtivo').checked, avisarNovo: $('#avisarNovo').checked, avisarLogin: $('#avisarLogin').checked, resumoAtivo: $('#resumoAtivo').checked, iaAuto: $('#iaAuto').checked, semanalAtivo: $('#semanalAtivo').checked, relatorioAtivo: $('#relatorioAtivo').checked, emails: $('#emails').value, empresa: $('#empresa').value, emailsRelatorio: $('#emailsRelatorio').value, limites: { cpu: $('#lcpu').value, temp: $('#ltemp').value, lat: $('#llat').value, perda: $('#lperda').value } });
+async function reduzirLogo(f) {
+  const u = URL.createObjectURL(f), i = new Image(); await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no(new Error('Não consegui abrir essa imagem.')); i.src = u; });
+  const c = document.createElement('canvas'); let esc = Math.min(1, 420/i.width, 160/i.height), s;
+  do { c.width = Math.max(1, i.width*esc); c.height = Math.max(1, i.height*esc); const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); s = c.toDataURL('image/png'); esc *= .75; } while (s.length > 47000 && esc > .02);
+  URL.revokeObjectURL(u); return s;
+}
+const SENHAS = '<label>Senha (mínimo 8)<input name="senha" type="password" autocomplete="new-password"></label><label>Repita a senha<input name="senha2" type="password" autocomplete="new-password"></label>';
+const CK = (n, v, t) => `<label class="chk"><input type="checkbox" name="${n}" ${v ? 'checked' : ''}>${t}</label>`;
+const acoesExtra = {
+  async ligarCmd() { const r = await api('salvarCmdBot', { token: $('#tkc').value }); avisar(r.robo ? 'Robô de comandos @' + r.robo + ' ligado.' : 'Robô de comandos desligado.'); abrir(true); },
+  async buscarCmd() { const t = cf.cfg.cmdChats || [], a = await api('conversasCmd'); cmdAchados = [...t, ...a.filter(x => !t.some(y => y.id === x.id))];
+    $('#cmdl').innerHTML = cmdAchados.length ? cmdAchados.map((x, i) => `<label class="chk"><input type="checkbox" data-cmd="${i}" ${t.some(y => y.id === x.id) ? 'checked' : ''}>${esc(x.nome)}</label>`).join('') + '<button class="b" data-a="salvarCmd">Salvar quem pode mandar ordens</button>' : '<p>Ninguém mandou mensagem ainda. Mande "oi" para o robô de comandos e procure de novo.</p>'; },
+  async salvarCmd() { await api('salvarConfig', { cmdChats: cmdAchados.filter((_, i) => $(`[data-cmd="${i}"]`).checked) }); avisar('Salvo. Agora cole o código novo nas RBs.'); abrir(true); },
+  async tema() {
+    let at = 'noite'; try { at = localStorage.getItem('monitor-tema') || 'noite'; } catch (x) {}
+    const v = await perguntar('Cores do painel', `<div class="temas">${TEMAS.map(t => `<label><input type="radio" name="tema" value="${t[0]}" ${t[0] === at ? 'checked' : ''}><span class="am" style="background:${t[2]}"></span>${t[1]}</label>`).join('')}</div><p class="sub" style="margin-top:10px">Fica guardado neste aparelho.</p>`, 'Usar estas cores');
+    if (v && v.tema) { usarTema(v.tema); try { localStorage.setItem('monitor-tema', v.tema); } catch (x) {} if (aba === 'mapa' || aberta) abrir(true); }
+  },
+  verDisp() { verDisp = !verDisp; abrir(); },
+  regCsv() { const l = telaRegistro.ult || [], q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const csv = '\ufeffQuando;RB;Tipo;Tópicos;Mensagem\n' + l.map(x => [new Date(x.t).toLocaleString('pt-BR'), x.rb, x.cat, x.top, x.msg].map(q).join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'registro-rbs.csv'; document.body.append(a); a.click(); a.remove(); },
+  limparIA() { conversaIA = []; abrir(); },
+  async salvarIA() { const r = await api('salvarIA', { chave: $('#chia').value }); avisar(r.ok ? 'Assistente de IA ligado. Teste na tela Assistente IA.' : 'Assistente de IA desligado.'); abrir(true); },
+  async testarGer() { await api('salvarConfig', lerForm()); const r = await api('testarGer'); avisar(r.ok ? 'Ordem de teste enviada ao GER·CONTROL.' : 'O GER·CONTROL não respondeu. Confira o link.'); },
+  maisWhats() { $('#wl').insertAdjacentHTML('beforeend', '<div class="campos wz" style="margin:0"><label>Número com DDI e DDD<input class="wf" inputmode="tel" placeholder="+55 11 99999-9999"></label><label>Chave<input class="wk"></label></div>'); },
+  instalar() { return perguntar('Pôr na tela do celular', `<p><b>Android (Chrome):</b> abra o painel, toque nos 3 pontinhos e escolha "Adicionar à tela inicial".</p><p><b>iPhone (Safari):</b> toque no botão de compartilhar e escolha "Adicionar à Tela de Início".</p><p class="sub">Depois é só tocar no ícone, como um aplicativo. O usuário fica lembrado.</p>`, 'Entendi'); },
+  gerarSmtp() {
+    const e = $('#smtpE').value.trim(), s = $('#smtpS').value.replace(/\s/g, ''), q = v => v.replace(/[\\"$]/g, c => '\\' + c);
+    if (!/^[^@\s"]+@[^@\s"]+\.[^@\s"]+$/.test(e)) return avisar('Escreva o Gmail das RBs.');
+    if (!s) return avisar('Cole a senha de app.');
+    $('#codSmtp').value = [':do {:local f [:parse "/tool e-mail set server=smtp.gmail.com port=587 tls=starttls"]; $f} on-error={:do {:local f [:parse "/tool e-mail set address=[:resolve smtp.gmail.com] port=587 start-tls=yes"]; $f} on-error={}}', `/tool e-mail set from="${q(e)}" user="${q(e)}" password="${q(s)}"`, '/system script run monitor-backup', ''].join('\n');
+    $('#codSmtp').hidden = $('#copSmtp').hidden = false; $('#smtpS').value = '';
+  },
+  async salvarSmtp() { await api('salvarSmtp', { email: $('#smtpE2').value, senha: $('#smtpS2').value }); avisar('Gmail das RBs salvo. O código de Adicionar RB já sai com ele.'); abrir(true); },
+  async apagarSmtp() { if (await perguntar('Apagar o Gmail das RBs?', '<p>As RBs que já receberam o código continuam com ele. Só o código novo sai sem o e-mail.</p>', 'Apagar')) { await api('salvarSmtp', {}); avisar('Apagado.'); abrir(true); } },
+  async comandosTg() { await api('ligarComandos'); avisar('Comandos ligados. Mande /status para o robô.'); },
+  async cadastro() {
+    if (await perguntar('Fazer cadastro', `<label>Seu nome<input name="nome" maxlength="60" autocomplete="name"></label><label>E-mail<input name="email" type="email" autocomplete="email"></label><label>Usuário para entrar<input name="login" autocapitalize="none" autocomplete="username" maxlength="30"></label>${SENHAS}${CK('avisos', true, 'Receber avisos de queda por e-mail')}`, 'Cadastrar', v => chamar('cadastrar', v)))
+      $('#erroLogin').innerHTML = '<span style="color:var(--ink)">Cadastro feito. Agora o administrador precisa liberar o seu acesso.</span>';
+  },
+  async esqueci() {
+    const a = await perguntar('Esqueci a senha', `<label>Seu usuário<input name="login" autocapitalize="none" value="${esc($('#usuario').value)}"></label><p class="sub">Vamos mandar um código para o e-mail do seu cadastro.</p>`, 'Mandar código', v => chamar('pedirCodigo', v.login));
+    if (a && await perguntar('Trocar a senha', `<p class="sub">Se o usuário existir, o código chega no e-mail em instantes. Veja também o spam.</p><label>Código de 6 números<input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>${SENHAS}`, 'Trocar', v => chamar('trocarSenha', { ...v, login: a.login }))) avisar('Senha trocada. Pode entrar.');
+  },
+  aparelhos() { sub = 'aparelhos'; abrir(); scrollTo(0, 0); }, voltarRB() { sub = null; alvoVig = null; abrir(); scrollTo(0, 0); }, sair() { pararTV(); ir('painel'); },
+  novoCh() { return editarChamado({}); },
+  maisVig() { const ip = $('#vi').value.trim(), n = $('#vn').value.trim(); if (!IPV4.test(ip) || ip.split('.').some(k => k > 255)) return avisar('Esse IP não está certo.'); vigiar.set(ip, n || ip); $('#vi').value = $('#vn').value = ''; telaAparelhos.vig(); telaAparelhos.lista(); },
+  async ligarTg() { const r = await api('salvarTelegram', { token: $('#tk').value }); avisar(r.robo ? 'Robô @' + r.robo + ' ligado.' : 'Telegram desligado.'); abrir(); },
+  async buscarTg() { achados = await api('conversas'); const t = cf.cfg.tgChats; achados = [...t, ...achados.filter(a => !t.some(x => x.id === a.id))];
+    $('#tg').innerHTML = achados.length ? achados.map((a, i) => `<label class="chk"><input type="checkbox" data-tg="${i}" ${t.some(x => x.id === a.id) ? 'checked' : ''}>${esc(a.nome)}</label>`).join('') + '<button class="b" data-a="salvarTg">Salvar quem recebe</button>' : '<p>Ninguém mandou mensagem ainda. Mande "oi" para o robô e procure de novo.</p>'; },
+  async salvarTg() { await api('salvarConfig', { tgChats: achados.filter((_, i) => $(`[data-tg="${i}"]`).checked) }); avisar('Salvo. Use "Mandar aviso de teste" para conferir.'); abrir(); },
+  async salvarCfg() { const f = $('#logo').files[0]; if (f) await api('salvarLogo', { logo: await reduzirLogo(f) }); await api('salvarConfig', lerForm()); avisar('Configurações salvas.'); abrir(true); },
+  async testar() { const r = await api('testar'); avisar(r.telegram || r.email || r.whats ? 'Teste enviado: ' + [r.telegram ? 'Telegram' : '', r.whats ? 'WhatsApp' : '', r.email ? 'e-mail' : ''].filter(Boolean).join(', ') + '.' : 'Nenhum aviso está ligado.'); },
+  async baixarPdf() { avisar('Montando o PDF…'); const r = await api('pdf', { mes: telaRelatorio.mes || mesAtual() }), b = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); a.download = r.nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); },
+  async mandarPdf() { avisar('Enviando…'); const r = await api('enviarRelatorio', { mes: telaRelatorio.mes || mesAtual() }); avisar('Relatório enviado para ' + r.para + '.'); }
+};
+
+const mesAtual = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+async function telaRelatorio() {
+  const mes = telaRelatorio.mes || mesAtual(), l = await api('relatorio', { mes });
+  const op = [0, 1, 2].map(k => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); return `<option value="${v}" ${v === mes ? 'selected' : ''}>${d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</option>`; }).join('');
+  const C = [['No ar', r => `<b class="${r.disp >= r.meta ? 'metaok' : 'metano'}">${nf(r.disp, 2)}%</b>`], ['Meta', r => r.disp >= r.meta ? 'cumpriu' : 'não cumpriu'], ['Quedas', r => r.quedas], ['Tempo fora', r => dur(r.fora)], ['Quedas de túnel', r => r.tuneis], ['Trocas de link', r => r.trocas], ['Reinícios', r => r.reinicios], ['Ping médio', r => un(' ms')(r.lat)], ['Uso médio', r => vel(r.media)], ['Pico', r => vel(r.pico)]];
+  return () => { tela.innerHTML = `<div class="topo"><h1>Relatório do mês</h1><label>Mês<select id="mes">${op}</select></label></div><p class="sub" style="margin:-4px 0 12px">O PDF é um relatório de auditoria: capa com número do documento, resumo executivo, disponibilidade de cada unidade, ocorrências, quem entrou e o que mudou nas RBs, chamados, metodologia, campos de assinatura e código de verificação.</p><div class="lin" style="margin-bottom:14px"><button class="b" data-a="baixarPdf">Baixar relatório de auditoria (PDF)</button>${pode('admin') ? '<button class="b2" data-a="mandarPdf">Mandar por e-mail</button>' : ''}</div>` +
+    (l.length ? `<div class="scroll"><table class="pilha"><thead><tr><th>RB</th>${C.map(c => `<th class="n">${c[0]}</th>`).join('')}</tr></thead><tbody>${l.map(r => `<tr><td>${esc(r.nome)}</td>${r.sem ? `<td colspan="${C.length}">Sem dados neste mês</td>` : C.map(c => `<td class="n" data-l="${c[0]}">${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Adicione uma RB para ver o relatório.</p>'); };
+}
+
+async function telaCodigo() {
+  const c = await api('codigo');
+  return () => { tela.innerHTML = `<div class="col"><h1>Adicionar RB</h1><p style="margin-top:10px">O código é o mesmo para todas. Ele só lê informações: não mexe em rota, firewall nem porta. Pode colar por cima do código antigo.</p>
+    <ol><li>Abra a RB no Winbox e clique em <b>New Terminal</b>.</li><li>Copie o código abaixo, cole no terminal e aperte <b>Enter</b>.</li><li>Volte no <b>Painel</b>. A RB aparece em menos de um minuto.</li></ol>
+    <textarea class="cod" id="cod" readonly aria-label="Código para a RB">${esc(c)}</textarea><button class="b" data-a="copiar">Copiar código</button>
+    <p class="sub" style="margin-top:14px">Dentro do código vai uma chave do seu sistema. Não publique nem mande para quem não cuida das RBs.</p>
+    ${/tool e-mail set from=/.test(c) ? '<p class="sub" style="margin-top:12px"><b>Este código já inclui o Gmail das RBs.</b> Colando ele, a RB fica pronta para o backup, e o primeiro já sai na hora.</p>' : ''}
+    <h2 class="bloco">Backup automático</h2><p style="margin-top:8px">O código acima já deixa a RB fazendo backup todo dia às 3h30. Ela manda o backup por e-mail para a conta do sistema, que guarda no Google Drive e mostra o que mudou.</p>
+    <p style="margin-top:8px">Para a RB conseguir mandar e-mail, o jeito mais fácil é salvar o Gmail das RBs em <b>Configurações > Backup das RBs</b>: o código acima passa a sair com ele. Ou monte só o código do e-mail aqui:</p>
+    <ol><li>Use um Gmail só para as RBs. Nele, ligue a verificação em duas etapas e crie uma <b>senha de app</b> (procure "senhas de app" na conta Google).</li><li>Preencha aqui. Os dados não saem do seu aparelho: servem só para montar o código.</li></ol>
+    <div class="campos"><label>Gmail das RBs<input id="smtpE" type="email" autocomplete="off"></label><label>Senha de app<input id="smtpS" type="password" autocomplete="off"></label></div>
+    <button class="b2" data-a="gerarSmtp" style="margin-top:12px">Montar o código do e-mail</button><textarea class="cod" id="codSmtp" style="height:110px" readonly hidden aria-label="Código do e-mail"></textarea><button class="b" data-a="copiar" data-alvo="codSmtp" id="copSmtp" hidden>Copiar código</button>
+    <h2 class="bloco">Para tirar o código de uma RB</h2><textarea class="cod" style="height:180px" readonly aria-label="Código para remover">/system scheduler remove [find name="monitor-rb"]\n/system script remove [find name="monitor-rb"]\n/system scheduler remove [find name="monitor-vivo"]\n/system script remove [find name="monitor-vivo"]\n/system scheduler remove [find name="monitor-log"]\n/system script remove [find name="monitor-log"]\n/system scheduler remove [find name="monitor-backup"]\n/system script remove [find name="monitor-backup"]\n/ip firewall address-list remove [find list="monitor-vigiar"]</textarea>
+    <p class="sub">Túnel GRE sem <b>keepalive</b> aparece sempre como ligado, mesmo caído. Ligue o keepalive no túnel para o aviso funcionar.</p></div>`; };
+}
+
+/* ---------- cliques ---------- */
+const ir = t => { aba = t; aberta = sub = alvoVig = null; if (t === 'tv') ligarTV(); abrir(); scrollTo(0, 0); };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (acoesExtra[d.a]) { b.disabled = true; try { await acoesExtra[d.a](); } catch (x) { erroCurto(x); } b.disabled = false; return; }
+  if (d.perg) { if (aba === 'ia' && telaIA.perguntar) return telaIA.perguntar(d.perg); telaIA.pend = d.perg; return ir('ia'); }
+  if (d.copia) { try { await navigator.clipboard.writeText(d.copia); avisar('Comando copiado.'); } catch (x) { avisar(d.copia); } return; }
+  if (d.mapa) { mapaCidade = d.mapa === '1'; return abrir(); }
+  if (d.uso) { usoHoje = d.uso === '1'; return abrir(true); }
+  if (d.dif) { const b = bks[Number(d.dif)]; return perguntar('O que mudou em ' + dia(b.t), `<p class="sub">Comparado com o backup anterior. Verde entrou, vermelho saiu.</p><pre class="dif">${b.dif.split('\n').map(l => `<span class="${l[0] === '+' ? 'mais' : 'menos'}">${esc(l)}</span>`).join('\n')}</pre>`, 'Fechar'); }
+  if (d.bk) { b.disabled = true; try { avisar('Baixando…'); const r = await api('baixarBackup', { f: d.bk }), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.b64), c => c.charCodeAt(0))])); a.download = r.nome; document.body.append(a); a.click(); a.remove(); } catch (x) { erroCurto(x); } b.disabled = false; return; }
+  if (d.ch) { verCh = d.ch === '1'; return abrir(); }
+  if (d.evch) return editarChamado({ id: d.evch, ev: d.ev });
+  if (d.editch) return editarChamado(chs.find(c => String(c.n) === d.editch));
+  if (d.tirar) { vigiar.delete(d.tirar); telaAparelhos.vig(); return telaAparelhos.lista(); }
+  if (d.nomear) { const v = await perguntar('Nome do aparelho', `<p class="sub">${esc(d.nomear)}</p><label>Nome<input name="nome" maxlength="60" value="${esc(d.n)}"></label>`); if (v) try { await api('nomearAparelho', { id: aberta, mac: d.nomear, nome: v.nome }); abrir(true); } catch (x) { erroCurto(x); } return; }
+  if (d.edu !== undefined) {
+    const u = cf.usuarios.find(k => k.login === d.edu) || {};
+    const v = await perguntar(u.pend ? 'Liberar ' + u.nome : u.login ? 'Editar ' + u.nome : 'Novo usuário', `<label>Nome<input name="nome" maxlength="60" value="${esc(u.nome)}"></label><label>E-mail<input name="email" type="email" value="${esc(u.email)}"></label>${u.login ? '' : '<label>Usuário para entrar<input name="login" autocapitalize="none" autocomplete="off" maxlength="30"></label>'}${u.pend ? '' : `<label>Senha${u.login ? ' nova (deixe vazio para manter)' : ' (mínimo 8)'}<input name="senha" type="password" autocomplete="new-password"></label>`}<label>O que pode fazer<select name="papel">${Object.keys(PAPEL).map(p => `<option value="${p}" ${p === u.papel ? 'selected' : ''}>${PAPEL[p][0].toUpperCase() + PAPEL[p].slice(1)}</option>`).join('')}</select></label>${CK('avisos', u.avisos, 'Receber avisos de queda por e-mail')}`, u.pend ? 'Liberar' : 'Salvar', x => api('salvarUsuario', { ...x, login: u.login || x.login }));
+    if (v) { avisar(u.pend ? 'Acesso liberado.' : 'Usuário salvo.'); abrir(true); } return;
+  }
+  if (d.delu) { if (await perguntar('Remover ' + d.delu + '?', '<p>A pessoa perde o acesso na hora.</p>', 'Remover')) try { await api('removerUsuario', { login: d.delu }); abrir(true); } catch (x) { erroCurto(x); } return; }
+  if (d.t || d.ir) return ir(d.t || d.ir);
+  if (d.rb) { aba = 'painel'; sub = null; aberta = d.rb; abrir().then(puxar); scrollTo(0, 0); return; }
+  if (d.acao) return fazerAcao(d.acao, d.arg);
+  if (d.conf) return confirmarIA(Number(d.conf), true);
+  if (d.canc) return confirmarIA(Number(d.canc), false);
+  if (d.cat !== undefined && aba === 'registro') { filtroReg.cat = d.cat; return abrir(); }
+  if (d.verReg) { filtroReg.id = d.verReg; filtroReg.cat = ''; filtroReg.q = ''; return ir('registro'); }
+  if (d.dash) { dashId = d.dash; return abrir().then(puxar); }
+  if (d.p) { periodo = d.p; return abrir(true); }
+  if (d.a === 'voltar') return ir('painel');
+  if (d.a === 'recarregar') return abrir();
+  if (d.a === 'portas') { portasTodas = !portasTodas; return abrir(true); }
+  if (d.a === 'copiar') {
+    const t = $('#' + (d.alvo || 'cod')); let ok = false;
+    try { await navigator.clipboard.writeText(t.value); ok = true; } catch (x) { t.focus(); t.select(); try { ok = document.execCommand('copy'); } catch (y) {} }
+    return avisar(ok ? 'Código copiado.' : 'Segure o dedo no código e escolha Copiar.');
+  }
+  if (d.a === 'salvar' || d.a === 'remover') {
+    if (d.a === 'remover' && d.ok !== '1') { d.ok = '1'; b.textContent = 'Toque de novo para remover e apagar o histórico'; b.classList.add('fora'); return; }
+    b.disabled = true;
+    try {
+      if (d.a === 'salvar') { await api('ajustar', { id: aberta, apelido: $('#apelido').value, wan: $('#wan').value, endereco: $('#lend').value, link: { plano: $('#lplano').value, operadora: $('#lop').value, valor: $('#lvalor').value, vence: $('#lvence').value, suporte: $('#lsup').value }, matriz: $('#matriz').checked, fibraCom: $('#fibraCom').value, fibraPorta: $('#fibraPorta').value }); avisar('Salvo.'); b.focus(); abrir(true); }
+      else { await api('remover', { id: aberta }); avisar('RB removida. Tire o código dela também, senão ela volta.'); ir('painel'); }
+    } catch (x) { avisar(limpaErro(x)); b.disabled = false; }
+  }
+});
+document.addEventListener('change', e => { if (e.target.dataset.vig) { e.target.checked ? vigiar.set(e.target.dataset.vig, e.target.dataset.n || e.target.dataset.vig) : vigiar.delete(e.target.dataset.vig); telaAparelhos.vig(); } if (e.target.id === 'mes') { telaRelatorio.mes = e.target.value; abrir(); } if (e.target.id === 'comPortas') { telaQuedas.portas = e.target.checked; abrir(); } });
+$('#login').addEventListener('submit', async e => {
+  e.preventDefault(); $('#entrar').disabled = true; $('#erroLogin').textContent = '';
+  try {
+    let s = await chamar('entrar', $('#usuario').value, $('#senha').value);
+    if (s && s.etapa2) {
+      const v = await perguntar('Código de entrada', `<p>Mandamos um código de 6 números para <b>${esc(s.para)}</b>. Veja também o spam.</p><label>Código<input name="c" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>`, 'Entrar', async x => { s = await chamar('confirmarCodigo', s.etapa2, x.c); });
+      if (!v) { $('#entrar').disabled = false; return; }
+    }
+    sessao = s; mem.por('rb_sessao', sessao); mem.por('rb_usuario', $('#usuario').value.trim()); $('#senha').value = ''; iniciar(); }
+  catch (x) { $('#erroLogin').textContent = limpaErro(x); }
+  $('#entrar').disabled = false;
+});
+function iniciar() { $('#login').hidden = true; $('#app').hidden = false; abrir().then(puxar); }
+setInterval(puxar, 5000);
+setInterval(() => { if (sessao && ((aba === 'painel' && !sub) || aba === 'dash' || (aba === 'mapa' && !mapaCidade) || aba === 'tv' || (aba === 'quedas' && !verCh)) && !puxando && !document.hidden && !$('#dlg').open) abrir(true); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) puxar(); });
+sessao ? iniciar() : pedirLogin();
+}
+</script>
+</body>
+</html>
