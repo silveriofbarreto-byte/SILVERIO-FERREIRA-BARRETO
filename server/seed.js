@@ -1,7 +1,9 @@
 // Cria o usuário administrador e (opcionalmente) uma base de demonstração realista.
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { run, get, tx } from './db.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { run, get, tx, DB_PATH } from './db.js';
 import { hashSenha } from './auth.js';
 
 let semente = 42;
@@ -20,6 +22,12 @@ export function popular({ demo = true } = {}) {
     console.log(`   e-mail: ${email}`);
     console.log(`   senha : ${process.env.ADMIN_SENHA ? '(definida em ADMIN_SENHA)' : senha}`);
     console.log(' Troque a senha em Configurações após entrar.');
+    if (!process.env.ADMIN_SENHA) {
+      // Guarda a senha inicial num arquivo local para quem perder a mensagem do terminal.
+      fs.writeFileSync(path.join(path.dirname(DB_PATH), 'SENHA-INICIAL-ADMIN.txt'),
+        `E-mail: ${email}\r\nSenha inicial: ${senha}\r\n\r\nTroque a senha em Configuracoes e apague este arquivo.\r\n`);
+      console.log(' (também salva em data/SENHA-INICIAL-ADMIN.txt)');
+    }
     console.log('==============================================\n');
   }
   if (!demo || get('SELECT id FROM planos LIMIT 1')) return;

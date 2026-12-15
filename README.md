@@ -20,6 +20,15 @@ financeiro, comunicação com clientes e um **Copiloto de IA** que conversa com 
 | **Alertas** | Rede, estoque e previsões da IA em um só lugar. |
 | **Configurações** | Usuários com perfis (admin, financeiro, técnico, operador) e **auditoria** de tudo que é feito. |
 
+## Instalação fácil no Windows (notebook)
+
+1. Instale o **Node.js LTS** em https://nodejs.org (só uma vez).
+2. Baixe o sistema em ZIP pelo GitHub e descompacte numa pasta (ex.: `C:\\ProvedorIA`).
+3. Dê **dois cliques em `INICIAR.bat`**. Na primeira vez ele instala os componentes (1–2 min) e abre o navegador em `http://localhost:3000`.
+4. A senha inicial do administrador fica no arquivo `data\\SENHA-INICIAL-ADMIN.txt`. Entre, troque a senha em *Configurações* e apague o arquivo.
+
+Deixe a janela preta aberta enquanto usa o sistema; fechá-la desliga o sistema. Faça cópia do arquivo `data\\provedor.db` (é o seu banco de dados).
+
 ## Como rodar
 
 Requisitos: **Node.js 22.13 ou superior** (usa o SQLite embutido do Node, sem instalar banco de dados).
