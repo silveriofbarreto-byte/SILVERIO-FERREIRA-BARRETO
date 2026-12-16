@@ -20,7 +20,7 @@ export function iaConfigurada() {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
 
-async function chamarClaude(params) {
+export async function chamarClaude(params) {
   return claude().beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
@@ -30,11 +30,11 @@ async function chamarClaude(params) {
   });
 }
 
-function textoDe(resp) {
+export function textoDe(resp) {
   return resp.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
 }
 
-function erroAmigavel(e) {
+export function erroAmigavel(e) {
   if (e instanceof Anthropic.AuthenticationError) return 'Credencial da API do Claude inválida. Verifique ANTHROPIC_API_KEY.';
   if (e instanceof Anthropic.RateLimitError) return 'Limite de uso da API atingido. Tente novamente em instantes.';
   if (e instanceof Anthropic.APIConnectionError) return 'Sem conexão com a API do Claude.';
@@ -118,6 +118,7 @@ let roDb = null;
 function consultaSomenteLeitura(sql) {
   const s = String(sql || '').trim().replace(/;+\s*$/, '');
   if (!/^(select|with)\b/i.test(s) || s.includes(';')) throw new Error('Apenas uma instrução SELECT/WITH é permitida.');
+  if (/api_senha|configuracoes|senha_hash|\bsessoes\b/i.test(s) || /(select|,)\s*(\w+\.)?\*/i.test(s)) throw new Error('Liste as colunas pelo nome (sem *); senhas e configurações não podem ser consultadas.');
   if (!roDb) roDb = new DatabaseSync(DB_PATH, { readOnly: true });
   const linhas = roDb.prepare(s).all().slice(0, 200).map((r) => ({ ...r }));
   return { total_linhas: linhas.length, linhas };

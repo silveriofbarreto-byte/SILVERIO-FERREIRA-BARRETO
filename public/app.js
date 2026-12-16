@@ -367,7 +367,7 @@ paginas.rede = async (el) => {
     <div class="acoes"><button class="btn" id="verif">🔄 Verificar agora</button><button class="btn primary" id="novo">+ Equipamento</button></div></div>
     <div class="card">${tabela(eqs, [
       { t: 'Equipamento', f: (e) => `<b>${esc(e.nome)}</b><div class="muted small">${esc(e.fabricante || '')} ${esc(e.modelo || '')} · ${esc(e.tipo)}</div>` },
-      { t: 'IP', f: (e) => `${esc(e.ip || '—')}${e.porta ? ':' + esc(e.porta) : ''}<div class="muted small">${e.modo_monitor === 'simulado' ? 'simulado (demo)' : 'TCP'}</div>` },
+      { t: 'IP', f: (e) => `${esc(e.ip || '—')}${e.porta ? ':' + esc(e.porta) : ''}<div class="muted small">${e.modo_monitor === 'simulado' ? 'simulado (demo)' : e.modo_monitor === 'mikrotik' ? 'MikroTik API' : 'TCP'}</div>` },
       { t: 'Local', k: 'local' }, { t: 'Status', f: (e) => tag(e.status) },
       { t: 'Latência', f: (e) => (e.ultima_latencia_ms != null ? num(e.ultima_latencia_ms, 1) + ' ms' : '—'), num: true },
       { t: 'Disp. 24h', f: (e) => (s[e.id]?.disponibilidade_24h != null ? s[e.id].disponibilidade_24h + '%' : '—'), num: true },
@@ -381,8 +381,12 @@ const formEquip = (v) => formulario({
     { k: 'nome', t: 'Nome', req: true }, { k: 'tipo', t: 'Tipo', tipo: 'select', opcoes: ['olt', 'concentrador', 'roteador', 'switch', 'radio', 'servidor'].map((x) => [x, x]) },
     { k: 'fabricante', t: 'Fabricante' }, { k: 'modelo', t: 'Modelo' }, { k: 'ip', t: 'IP / host de gerência' },
     { k: 'porta', t: 'Porta para teste (22, 80, 443, 8291…)', tipo: 'number', padrao: 22 }, { k: 'local', t: 'Local / POP' },
-    { k: 'modo_monitor', t: 'Monitoramento', tipo: 'select', opcoes: [['tcp', 'TCP real'], ['simulado', 'Simulado (demonstração)']] },
-    { k: 'monitorar', t: 'Monitorar', tipo: 'select', opcoes: [[1, 'Sim'], [0, 'Não']] }],
+    { k: 'modo_monitor', t: 'Monitoramento', tipo: 'select', opcoes: [['tcp', 'TCP real'], ['mikrotik', 'MikroTik (API) — assistente virtual'], ['simulado', 'Simulado (demonstração)']] },
+    { k: 'monitorar', t: 'Monitorar', tipo: 'select', opcoes: [[1, 'Sim'], [0, 'Não']] },
+    { k: 'api_usuario', t: 'MikroTik: usuário da API' }, { k: 'api_senha', t: 'MikroTik: senha da API', tipo: 'password' },
+    { k: 'api_porta', t: 'MikroTik: porta da API (8728, ou 8729 com TLS)', tipo: 'number', padrao: 8728 },
+    { k: 'api_tls', t: 'MikroTik: usar API-SSL (TLS)', tipo: 'select', opcoes: [[0, 'Não'], [1, 'Sim']] }],
+  extra: '<p class="muted small">MikroTik: ative o serviço <b>api</b> (IP › Services) e crie um usuário num grupo com as políticas <b>read, api, test</b> (e <b>write</b> se quiser que o assistente reconecte/bloqueie clientes). Libere a porta só para o IP deste servidor.</p>',
   salvar: async (d) => { await api('/equipamentos' + (v.id ? '/' + v.id : ''), { method: v.id ? 'PUT' : 'POST', body: d }); toast('Equipamento salvo'); navegar(); },
 });
 async function detalheEquip(e) {
@@ -682,3 +686,137 @@ async function iniciar() {
   navegar();
 }
 iniciar();
+
+// ---------- Assistente virtual (NOC 24h + atendimento WhatsApp) ----------
+const PAPEL = { noc: '📡 NOC', atendimento: '💬 Atendimento', financeiro: '💰 Financeiro' };
+const dur = (s) => { s = Number(s || 0); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : `${m}min`; };
+const corUso = (v, a = 70, b = 90) => (v == null ? 'var(--muted)' : v >= b ? 'var(--critico)' : v >= a ? 'var(--aviso)' : 'var(--ok)');
+const medidor = (rot, v, suf, a, b) => `<div><div class="muted small">${rot}</div><b style="font-size:22px;color:${corUso(v, a, b)}">${v == null ? '—' : num(v) + suf}</b></div>`;
+
+paginas.assistente = async (el) => {
+  const r = await api('/assistente/resumo');
+  const c = r.config;
+  const avisos = [c.telegram_token && c.telegram_chat ? 'Telegram' : null, c.whatsapp_dono ? 'WhatsApp' : null].filter(Boolean);
+  el.innerHTML = `<div class="cabecalho"><div><h1>🤖 Assistente virtual</h1><div class="muted">Trabalha 24 horas: vigia as RBs MikroTik, abre incidentes, avisa você e os clientes, e atende no WhatsApp.</div></div>
+    <div class="acoes"><button class="btn" id="as-sim">💬 Testar atendimento</button>${usuario.perfil === 'admin' ? '<button class="btn" id="as-cfg">⚙️ Configurar</button>' : ''}</div></div>
+    <div class="card" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:10px">
+      ${tag(r.ia ? 'ok' : 'aviso').replace(/>[^<]*</, `>${r.ia ? 'IA Claude ativa' : 'Modo regras (sem chave da IA)'}<`)}
+      ${tag(avisos.length ? 'ok' : 'aviso').replace(/>[^<]*</, `>${avisos.length ? 'Avisos para você: ' + avisos.join(' + ') : 'Avisos para você: não configurado'}<`)}
+      ${tag(c.whatsapp_url ? 'ok' : 'aviso').replace(/>[^<]*</, `>${c.whatsapp_url ? 'WhatsApp dos clientes conectado' : 'WhatsApp dos clientes: não conectado'}<`)}
+      ${tag(c.acoes_rb === '1' ? 'ok' : '').replace(/>[^<]*</, `>${c.acoes_rb === '1' ? 'Pode agir na RB' : 'RB só leitura'}<`)}
+      ${tag(c.avisar_clientes_auto === '1' ? 'ok' : '').replace(/>[^<]*</, `>${c.avisar_clientes_auto === '1' ? 'Avisa clientes sozinho' : 'Avisos a clientes: você aprova'}<`)}
+    </div>
+    <div class="grid g4">
+      <div class="card kpi"><div class="rotulo">Incidentes hoje</div><div class="valor">${r.hoje.incidentes}</div><div class="sub">${r.incidentes.filter((i) => i.status === 'aberto').length} abertos agora</div></div>
+      <div class="card kpi"><div class="rotulo">Atendimentos hoje</div><div class="valor">${r.hoje.atendimentos}</div><div class="sub">${r.hoje.resolvidos_sem_humano} sem precisar de pessoa</div></div>
+      <div class="card kpi"><div class="rotulo">Ações do assistente hoje</div><div class="valor">${r.hoje.acoes}</div><div class="sub">avisos, OS, reconexões…</div></div>
+      <div class="card kpi"><div class="rotulo">RBs vigiadas</div><div class="valor">${r.rbs.length}</div><div class="sub">${r.rbs.filter((x) => x.status === 'online').length} online</div></div>
+    </div>
+    <h2 style="margin-top:18px">📡 RBs MikroTik</h2>
+    <div class="grid g2">${r.rbs.map((b) => {
+      const u = b.ultima;
+      return `<div class="card"><div class="cabecalho" style="margin:0 0 8px"><div><b>${esc(b.nome)}</b><div class="muted small">${esc(b.modelo || '')} · ${esc(b.ip || '')} · ${esc(b.local || '')}${b.modo === 'simulado' ? ' · simulada (demo)' : ''}</div></div>${tag(b.status)}</div>
+        ${u ? `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px">
+          ${medidor('CPU', u.cpu, '%', 70, 90)}${medidor('Memória', u.mem_pct, '%', 80, 90)}${medidor('Temperatura', u.temperatura, '°C', 65, 75)}
+          <div><div class="muted small">Clientes PPPoE</div><b style="font-size:22px">${num(u.pppoe_ativos)}</b></div></div>
+          <div class="muted small">Ligada há ${dur(u.uptime_seg)} · leitura ${dataHora(u.coletado_em)}</div>
+          <div class="muted small" style="margin-top:6px">Clientes conectados (últimas leituras)</div>
+          ${graficoLinha(b.serie.map((s) => ({ v: s.pppoe_ativos, t: dataHora(s.coletado_em) })), { altura: 110, unidade: 'clientes' })}
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${u.interfaces.map((i) => `<span class="tag ${i.desabilitada ? '' : i.ativa ? 'ok' : 'critico'}" title="${esc(i.comentario)}">${esc(i.nome)}</span>`).join('')}</div>`
+        : '<p class="muted">Ainda sem leitura. Confira IP, usuário e senha da API.</p>'}
+        <div class="acoes" style="margin-top:10px"><button class="btn small" data-trb="${b.id}">🔄 Ler agora</button><button class="btn small" data-ping="${b.id}">📶 Ping pela RB</button></div></div>`;
+    }).join('') || `<div class="card"><p>Nenhuma RB MikroTik cadastrada. Em <a href="#/rede">Rede</a>, cadastre o equipamento com <b>Monitoramento = MikroTik (API)</b>, o IP e o usuário da API.</p></div>`}</div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card"><h2>🚨 Incidentes</h2>${tabela(r.incidentes, [
+        { t: 'Situação', f: (i) => tag(i.status === 'aberto' ? i.severidade : 'ok').replace(/>[^<]*</, `>${i.status === 'aberto' ? (i.severidade === 'critico' ? 'crítico' : 'aviso') : 'resolvido'}<`) },
+        { t: 'Incidente', f: (i) => `<b>${esc(i.titulo)}</b><div class="muted small">${esc(i.detalhe || '')}</div>` },
+        { t: 'Quando', f: (i) => dataHora(i.criado_em) }], { vazio: 'Nenhum incidente. Rede tranquila 🎉', onClick: verIncidente })}</div>
+      <div class="card"><h2>📝 O que o assistente fez</h2><div style="max-height:420px;overflow:auto">${r.acoes.map((a) => `<div style="padding:7px 0;border-bottom:1px solid var(--borda, #2e323a)"><span class="muted small">${dataHora(a.criado_em)} · ${PAPEL[a.papel] || esc(a.papel)}</span><div>${esc(a.detalhe || a.acao)}</div></div>`).join('') || '<p class="muted">Nada ainda.</p>'}</div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>💬 Atendimentos no WhatsApp</h2>${tabela(r.atendimentos, [
+      { t: 'Cliente', f: (a) => `<b>${esc(a.cliente || 'Não identificado')}</b><div class="muted small">${esc(a.telefone)} · ${esc(a.canal)}</div>` },
+      { t: 'Com quem', f: (a) => tag(a.status === 'humano' ? 'aviso' : a.status === 'encerrado' ? '' : 'ok').replace(/>[^<]*</, `>${a.status === 'humano' ? 'precisa de pessoa' : a.status === 'encerrado' ? 'encerrado' : 'assistente'}<`) },
+      { t: 'Última mensagem', f: (a) => esc(String(a.ultima_msg || '').slice(0, 90)) },
+      { t: 'Atualizado', f: (a) => dataHora(a.atualizado_em) }], { vazio: 'Nenhuma conversa ainda. Use "Testar atendimento" para ver como ele responde.', onClick: (a) => verAtendimento(a.id) })}</div>`;
+
+  el.querySelectorAll('[data-trb]').forEach((b) => (b.onclick = async () => { b.disabled = true; await acao(() => api('/monitoramento/verificar/' + b.dataset.trb, { method: 'POST' }), 'Leitura feita'); navegar(); }));
+  el.querySelectorAll('[data-ping]').forEach((b) => (b.onclick = () => formulario({
+    titulo: 'Ping a partir da RB', campos: [{ k: 'endereco', t: 'Endereço (IP do cliente, 8.8.8.8, gateway da operadora…)', req: true, padrao: '8.8.8.8', full: true }],
+    salvar: async (d) => { const p = await api('/assistente/ping/' + b.dataset.ping, { method: 'POST', body: d }); toast(`${p.endereco}: ${p.recebidos}/${p.enviados} respostas · perda ${p.perda_pct}%${p.media_ms != null ? ' · média ' + p.media_ms + ' ms' : ''}`); },
+  })));
+  $('#as-sim').onclick = () => simuladorAtendimento();
+  if ($('#as-cfg')) $('#as-cfg').onclick = () => configAssistente(c);
+};
+
+function verIncidente(i) {
+  const d = JSON.parse(i.dados || '{}');
+  const card = abrirModal(`<div class="cabecalho"><div><h2 style="margin:0">${esc(i.titulo)}</h2><div class="muted">${esc(i.equipamento || '')} · aberto ${dataHora(i.criado_em)}${i.resolvido_em ? ' · resolvido ' + dataHora(i.resolvido_em) : ''}</div></div>${tag(i.status === 'aberto' ? i.severidade : 'ok')}</div>
+    <p>${esc(i.detalhe || '')}</p>
+    <div class="card ia"><h2>🧠 Análise do assistente</h2>${md(i.analise || 'Analisando…')}</div>
+    ${d.por_bairro ? `<p class="muted">Bairros mais afetados: ${d.por_bairro.map(([b, n]) => `${esc(b)} (${n})`).join(', ')}</p>` : ''}
+    ${d.campanha_id ? `<p>${d.avisou_clientes ? '✅ Clientes da região avisados automaticamente.' : '📣 Aviso aos clientes preparado: revise e envie em <a href="#/comunicacao">Comunicação</a>.'}</p>` : ''}
+    ${d.os_id ? `<p>🛠️ Ordem de serviço <a href="#/ordens">#${d.os_id}</a> aberta pelo assistente.</p>` : ''}
+    <div class="acoes" style="margin-top:12px">${i.status === 'aberto' ? '<button class="btn" id="inc-fim">Encerrar incidente</button>' : ''}<button class="btn" onclick="fecharModal()">Fechar</button></div>`);
+  const b = $('#inc-fim', card);
+  if (b) b.onclick = async () => { await acao(() => api(`/incidentes/${i.id}/resolver`, { method: 'POST' }), 'Incidente encerrado'); fecharModal(); navegar(); };
+}
+
+function bolhas(msgs) {
+  return msgs.map((m) => `<div class="msg ${m.de === 'cliente' ? 'user' : 'bot'}"><div class="muted small">${m.de === 'cliente' ? 'Cliente' : m.de === 'humano' ? 'Equipe' : 'Assistente'} · ${dataHora(m.criado_em)}</div>${esc(m.texto).replace(/\n/g, '<br>')}</div>`).join('');
+}
+
+async function verAtendimento(id) {
+  const { atendimento: a, mensagens } = await api('/assistente/atendimentos/' + id);
+  const card = abrirModal(`<div class="cabecalho"><div><h2 style="margin:0">${esc(a.cliente || 'Não identificado')}</h2><div class="muted">${esc(a.telefone)} · ${a.status === 'humano' ? 'aguardando uma pessoa' : a.status}</div></div></div>
+    <div class="chat-msgs" style="max-height:50vh;overflow:auto">${bolhas(mensagens)}</div>
+    <form class="chat-form" id="at-resp"><textarea id="at-txt" placeholder="Responder como equipe…"></textarea><button class="btn primary">Enviar</button></form>
+    <div class="acoes" style="margin-top:10px"><button class="btn small" data-st="assistente">Devolver ao assistente</button><button class="btn small" data-st="encerrado">Encerrar</button><button class="btn small" onclick="fecharModal()">Fechar</button></div>`);
+  $('#at-resp', card).onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await acao(() => api(`/assistente/atendimentos/${id}/responder`, { method: 'POST', body: { texto: $('#at-txt', card).value } }));
+    if (!r.enviado) window.open(r.link, '_blank', 'noopener');
+    verAtendimento(id);
+  };
+  card.querySelectorAll('[data-st]').forEach((b) => (b.onclick = async () => { await acao(() => api(`/assistente/atendimentos/${id}/status`, { method: 'POST', body: { status: b.dataset.st } }), 'Atualizado'); fecharModal(); navegar(); }));
+}
+
+async function simuladorAtendimento() {
+  const clientes = await api('/clientes?limite=50&status=ativo');
+  const card = abrirModal(`<h2>💬 Testar o atendente virtual</h2><p class="muted">Escreva como se fosse o cliente no WhatsApp. Nada é enviado de verdade.</p>
+    <div class="form-grid"><label>Telefone do cliente<select id="sim-tel">${clientes.filter((x) => x.whatsapp).map((x) => `<option value="${esc(x.whatsapp)}">${esc(x.nome)} — ${esc(x.whatsapp)}</option>`).join('')}<option value="11900000000">Número não cadastrado</option></select></label></div>
+    <div class="sugestoes">${['Estou sem internet', 'Quero a segunda via do boleto', 'Pode desbloquear minha internet?', 'Quero falar com um atendente'].map((s) => `<button class="btn small sug" type="button">${s}</button>`).join('')}</div>
+    <div class="chat-msgs" id="sim-msgs" style="max-height:45vh;overflow:auto"></div>
+    <form class="chat-form" id="sim-form"><textarea id="sim-txt" placeholder="Mensagem do cliente…"></textarea><button class="btn primary">Enviar</button></form>
+    <div class="acoes" style="margin-top:10px"><button class="btn" onclick="fecharModal();navegar()">Fechar</button></div>`);
+  const enviar = async (texto) => {
+    if (!texto.trim()) return;
+    const r = await acao(() => api('/assistente/simular', { method: 'POST', body: { telefone: $('#sim-tel', card).value, texto } }));
+    const { mensagens } = await api('/assistente/atendimentos/' + r.atendimento_id);
+    const box = $('#sim-msgs', card); box.innerHTML = bolhas(mensagens); box.scrollTop = box.scrollHeight;
+  };
+  $('#sim-form', card).onsubmit = (e) => { e.preventDefault(); const t = $('#sim-txt', card).value; $('#sim-txt', card).value = ''; enviar(t); };
+  card.querySelectorAll('.sug').forEach((b) => (b.onclick = () => enviar(b.textContent)));
+}
+
+function configAssistente(c) {
+  const sn = [['0', 'Não'], ['1', 'Sim']];
+  formulario({
+    titulo: 'Configurar o assistente virtual', valores: c, campos: [
+      { k: 'nome_provedor', t: 'Nome do provedor (usado nas mensagens)', full: true },
+      { k: 'avisar_clientes_auto', t: 'Avisar clientes da região sozinho quando a rede cair', tipo: 'select', opcoes: sn },
+      { k: 'os_apos_min', t: 'Abrir OS urgente se continuar fora por (minutos)', tipo: 'number' },
+      { k: 'acoes_rb', t: 'Pode agir na RB (reconectar PPPoE do cliente)', tipo: 'select', opcoes: sn },
+      { k: 'bloqueio_na_rb', t: 'Bloquear/desbloquear inadimplentes na RB (address-list "bloqueados")', tipo: 'select', opcoes: sn },
+      { k: 'desbloqueio_confianca', t: 'Permitir desbloqueio de confiança (3 dias, 1x por mês)', tipo: 'select', opcoes: sn },
+      { k: 'pix_chave', t: 'Chave PIX que o assistente informa' },
+      { k: 'horario_atendimento', t: 'Horário da equipe humana' },
+      { k: 'telegram_token', t: 'Telegram: token do bot (avisos para você)' }, { k: 'telegram_chat', t: 'Telegram: ID do chat/grupo' },
+      { k: 'whatsapp_dono', t: 'Seu WhatsApp para receber avisos' },
+      { k: 'whatsapp_url', t: 'Gateway de WhatsApp: URL de envio (Evolution API, Z-API…)', full: true },
+      { k: 'whatsapp_token', t: 'Gateway de WhatsApp: token' }],
+    extra: `<p class="muted small">Para o assistente <b>receber</b> as mensagens dos clientes, configure no gateway de WhatsApp o webhook:<br><code>${esc(location.origin)}/api/whatsapp/entrada/${esc(c.webhook_token)}</code></p>
+      <button class="btn small" type="button" id="cfg-teste">Enviar aviso de teste para mim</button>`,
+    salvar: async (d) => { await api('/assistente/config', { method: 'PUT', body: d }); toast('Configurações salvas'); navegar(); },
+  });
+  $('#cfg-teste').onclick = async () => { const r = await acao(() => api('/assistente/testar-aviso', { method: 'POST' })); toast(`Telegram: ${r.telegram ? 'chegou' : 'não configurado/erro'} · WhatsApp: ${r.whatsapp ? 'chegou' : 'não configurado/erro'}`); };
+}

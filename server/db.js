@@ -202,6 +202,71 @@ CREATE TABLE IF NOT EXISTS auditoria (
 );
 `);
 
+// ---------- Assistente virtual (NOC + atendimento) ----------
+db.exec(`
+CREATE TABLE IF NOT EXISTS rb_coletas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  equipamento_id INTEGER NOT NULL REFERENCES equipamentos(id) ON DELETE CASCADE,
+  cpu REAL, mem_pct REAL, temperatura REAL, uptime_seg INTEGER, pppoe_ativos INTEGER,
+  interfaces TEXT, -- JSON
+  coletado_em TEXT DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_rb_coletas_eq ON rb_coletas(equipamento_id, id);
+
+CREATE TABLE IF NOT EXISTS incidentes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  equipamento_id INTEGER REFERENCES equipamentos(id) ON DELETE CASCADE,
+  tipo TEXT NOT NULL, -- sem_resposta | queda_pppoe | interface_caiu | cpu_alta | memoria_alta | temperatura | reinicio
+  referencia TEXT,
+  severidade TEXT NOT NULL, -- aviso | critico
+  titulo TEXT NOT NULL,
+  detalhe TEXT,
+  clientes_afetados INTEGER DEFAULT 0,
+  analise TEXT,
+  dados TEXT, -- JSON (linha de base etc.)
+  status TEXT DEFAULT 'aberto', -- aberto | resolvido
+  criado_em TEXT DEFAULT (datetime('now','localtime')),
+  resolvido_em TEXT
+);
+
+CREATE TABLE IF NOT EXISTS atendimentos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telefone TEXT NOT NULL,
+  cliente_id INTEGER REFERENCES clientes(id),
+  canal TEXT DEFAULT 'whatsapp',
+  status TEXT DEFAULT 'assistente', -- assistente | humano | encerrado
+  assunto TEXT,
+  criado_em TEXT DEFAULT (datetime('now','localtime')),
+  atualizado_em TEXT DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS atendimento_msgs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  atendimento_id INTEGER NOT NULL REFERENCES atendimentos(id) ON DELETE CASCADE,
+  de TEXT NOT NULL, -- cliente | assistente | humano
+  texto TEXT NOT NULL,
+  criado_em TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS assistente_acoes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  papel TEXT NOT NULL, -- noc | atendimento | financeiro
+  acao TEXT NOT NULL,
+  detalhe TEXT,
+  criado_em TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS configuracoes (
+  chave TEXT PRIMARY KEY,
+  valor TEXT
+);
+`);
+
+// Migração: colunas novas em bancos já existentes
+const colunasEq = db.prepare('PRAGMA table_info(equipamentos)').all().map((c) => c.name);
+for (const [c, def] of [['api_usuario', 'TEXT'], ['api_senha', 'TEXT'], ['api_porta', 'INTEGER'], ['api_tls', 'INTEGER DEFAULT 0']]) {
+  if (!colunasEq.includes(c)) db.exec(`ALTER TABLE equipamentos ADD COLUMN ${c} ${def}`);
+}
+
 export function all(sql, ...params) {
   return db.prepare(sql).all(...params).map((r) => ({ ...r }));
 }

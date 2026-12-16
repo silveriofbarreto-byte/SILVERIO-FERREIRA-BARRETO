@@ -1,5 +1,18 @@
 // Regras de negócio: estoque, faturamento, inadimplência, comunicação.
 import { all, get, run, tx, audit } from './db.js';
+import { cfg, cfgLigado, registrarAcao } from './notificar.js';
+import { bloquearNaRB, desbloquearNaRB, equipamentoDoCliente } from './mikrotik.js';
+
+// Espelha o bloqueio/desbloqueio na RB (address-list), se ativado nas configurações do assistente.
+function sincronizarBloqueioRB(clienteId, bloquear) {
+  if (!cfgLigado('bloqueio_na_rb')) return;
+  const c = get('SELECT * FROM clientes WHERE id=?', clienteId);
+  const eq = c?.login_pppoe && equipamentoDoCliente(c);
+  if (!eq) return;
+  (bloquear ? bloquearNaRB(eq, c) : desbloquearNaRB(eq, c))
+    .then((r) => registrarAcao('financeiro', bloquear ? 'bloqueou_na_rb' : 'desbloqueou_na_rb', `${c.nome}: ${r.ok === false ? r.motivo : 'ok'}`))
+    .catch((e) => registrarAcao('financeiro', 'erro_rb', `${c.nome}: ${e.message}`));
+}
 
 export const hoje = () => new Date().toISOString().slice(0, 10);
 export const competenciaAtual = () => new Date().toISOString().slice(0, 7);
@@ -116,6 +129,7 @@ export function baixarFatura(id, { valor_pago, forma_pagamento, pago_em }, usuar
   if (cli?.status === 'bloqueado' && pend.n === 0) {
     run(`UPDATE clientes SET status='ativo' WHERE id=?`, f.cliente_id);
     desbloqueado = true;
+    sincronizarBloqueioRB(f.cliente_id, false);
   }
   audit(usuario?.nome, 'baixa_fatura', 'faturas', f.id, `R$ ${valor.toFixed(2)} via ${forma_pagamento || 'pix'}`);
   return { ok: true, desbloqueado };
@@ -125,11 +139,14 @@ export function bloqueioAutomatico(diasTolerancia = 15, usuario) {
   const limite = new Date(Date.now() - diasTolerancia * 86400_000).toISOString().slice(0, 10);
   const alvos = all(
     `SELECT DISTINCT c.id, c.nome FROM clientes c JOIN faturas f ON f.cliente_id = c.id
-     WHERE c.status = 'ativo' AND f.status = 'aberta' AND f.vencimento < ?`, limite,
+     WHERE c.status = 'ativo' AND f.status = 'aberta' AND f.vencimento < ?
+       AND NOT EXISTS (SELECT 1 FROM auditoria a WHERE a.acao='desbloqueio_confianca' AND a.entidade_id=c.id
+                       AND a.criado_em >= datetime('now','-3 days','localtime'))`, limite,
   );
   for (const c of alvos) {
     run(`UPDATE clientes SET status='bloqueado' WHERE id=?`, c.id);
     audit(usuario?.nome || 'sistema', 'bloqueio_inadimplencia', 'clientes', c.id, `Tolerância ${diasTolerancia} dias`);
+    sincronizarBloqueioRB(c.id, true);
   }
   return { bloqueados: alvos.length, clientes: alvos };
 }
@@ -203,7 +220,7 @@ export async function enviarCampanha(campanhaId, usuario) {
   if (camp.status === 'enviada') throw new Error('Campanha já foi enviada');
   const filtro = camp.filtro ? JSON.parse(camp.filtro) : {};
   const contatos = filtrarContatos(filtro);
-  const url = process.env.WHATSAPP_WEBHOOK_URL; // integração opcional (Z-API, Evolution API, gateway SMS etc.)
+  const url = cfg('whatsapp_url'); // integração opcional (Z-API, Evolution API, gateway SMS etc.)
   const envios = [];
   for (const c of contatos) {
     const destino = camp.canal === 'email' ? c.email : soDigitos(c.whatsapp || c.telefone);
@@ -214,7 +231,7 @@ export async function enviarCampanha(campanhaId, usuario) {
       try {
         const r = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(process.env.WHATSAPP_WEBHOOK_TOKEN ? { Authorization: `Bearer ${process.env.WHATSAPP_WEBHOOK_TOKEN}` } : {}) },
+          headers: { 'Content-Type': 'application/json', ...(cfg('whatsapp_token') ? { Authorization: `Bearer ${cfg('whatsapp_token')}` } : {}) },
           body: JSON.stringify({ to: destino, message: msg }),
           signal: AbortSignal.timeout(10_000),
         });

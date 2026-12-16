@@ -71,6 +71,48 @@ ou **simulado** (para demonstração). Os equipamentos da base demo vêm em modo
 os seus, escolha *TCP real* e informe o IP de gerência e uma porta aberta (22, 80, 443, 8291…).
 O servidor precisa alcançar esses IPs (rode-o dentro da sua rede ou via VPN).
 
+## Assistente virtual (NOC 24h + atendente de WhatsApp)
+
+Tela **🛰️ Assistente virtual**. Faz o trabalho de várias pessoas:
+
+- **NOC 24h**: lê cada RB MikroTik pela API do RouterOS (CPU, memória, temperatura, uptime,
+  interfaces, clientes PPPoE). Detecta reinício, CPU/memória/temperatura alta, interface caída,
+  **queda em massa de PPPoE** (descobre a região/OLT afetada) e equipamento fora do ar.
+  Abre o incidente, escreve a análise, avisa o dono (Telegram/WhatsApp), prepara (ou envia) o
+  aviso aos clientes da região e abre OS urgente se o problema durar mais de N minutos.
+- **Atendente de WhatsApp**: identifica o cliente pelo telefone (ou CPF), informa faturas,
+  verifica a conexão na RB, reconecta o PPPoE, faz desbloqueio de confiança (3 dias),
+  abre chamado técnico e passa para uma pessoa quando necessário.
+- **Financeiro**: bloqueio/desbloqueio automático na RB via address-list `bloqueados`.
+
+### Ligando na RB
+
+1. No MikroTik, crie um grupo e um usuário só para o sistema:
+   ```
+   /user group add name=provedoria policy=read,api,test,write
+   /user add name=provedoria group=provedoria password=SENHA-FORTE
+   /ip service set api address=IP-DO-SERVIDOR/32 disabled=no
+   ```
+   Sem `write` o assistente só lê (não reconecta nem bloqueia).
+2. Para o bloqueio funcionar, uma regra de firewall que barre a lista:
+   ```
+   /ip firewall filter add chain=forward src-address-list=bloqueados action=drop comment="provedor-ia"
+   ```
+   (Ou redirecione para uma página de aviso, se preferir.)
+3. No sistema: **Rede → editar equipamento → Modo: MikroTik (API)**, informe IP, usuário,
+   senha e porta (8728, ou 8729 com TLS). Clique em **Ler agora** na tela do assistente.
+4. Em **Assistente virtual → Configurar**: ligue as ações na RB, o bloqueio na RB,
+   Telegram (token do bot + chat) e o gateway de WhatsApp.
+
+### WhatsApp
+
+Precisa de um gateway (Evolution API, Z-API ou similar). Aponte o webhook de mensagens
+recebidas para a URL mostrada em *Configurar* (`/api/whatsapp/entrada/<token>`). Para enviar,
+informe a URL e o token do gateway. Sem gateway, use **Testar atendimento** para ver como responde.
+
+Sem `ANTHROPIC_API_KEY` o atendente funciona por regras (menu e palavras-chave);
+com a chave ele conversa livremente usando a IA. A senha da API das RBs nunca volta para o navegador.
+
 ## Testes
 
 ```bash
@@ -79,7 +121,7 @@ npm test
 
 ## Próximos passos sugeridos
 
-- Integração com RADIUS/MikroTik API para bloquear/desbloquear automaticamente no concentrador.
+- Integração com RADIUS (o bloqueio via API MikroTik já existe).
 - SNMP e leitura de potência óptica das ONUs direto na OLT.
 - Emissão de boleto/PIX via gateway bancário e conciliação automática.
 - Mapa de rede (CTOs, caixas e clientes) e app do técnico.

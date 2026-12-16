@@ -2,6 +2,8 @@
 import net from 'node:net';
 import { all, get, run } from './db.js';
 import { criarAlerta, resolverAlertasPorReferencia } from './services.js';
+import { equipamentoMikrotik } from './mikrotik.js';
+import { coletarMikrotik, aposVerificacao, analisarColeta, verificarPendencias } from './noc.js';
 
 const TENTATIVAS = 3;
 const TIMEOUT_MS = 2000;
@@ -36,8 +38,18 @@ function sondaSimulada(eq) {
 }
 
 export async function verificarEquipamento(eq) {
-  let online, latencia, perda;
-  if (eq.modo_monitor === 'simulado' || !eq.ip) {
+  let online, latencia, perda, coleta = null, erroApi = null;
+  if (equipamentoMikrotik(eq)) {
+    // RB MikroTik: lê CPU, memória, interfaces e PPPoE pela API (também prova que está viva)
+    const r = await coletarMikrotik(eq);
+    if (!r.ok && eq.modo_monitor === 'mikrotik') {
+      // API falhou: confirma com teste TCP antes de dar como fora do ar
+      const t = await sondaTcp(eq.ip, eq.api_porta || 8728);
+      online = t !== null; latencia = t; perda = online ? 0 : 100; erroApi = r.erro;
+    } else {
+      online = r.ok; latencia = r.ok ? r.latencia : null; perda = r.ok ? 0 : 100; coleta = r.coleta || null;
+    }
+  } else if (eq.modo_monitor === 'simulado' || !eq.ip) {
     ({ online, latencia, perda } = sondaSimulada(eq));
   } else {
     const resultados = [];
@@ -67,13 +79,19 @@ export async function verificarEquipamento(eq) {
   } else if (status === 'online' && anterior !== 'online') {
     resolverAlertasPorReferencia(ref);
   }
-  return { id: eq.id, status, latencia, perda };
+  // Assistente virtual (NOC): incidentes, análise e avisos
+  try {
+    await aposVerificacao(eq, status);
+    if (coleta) await analisarColeta(eq, coleta);
+  } catch (e) { console.error('[noc]', e.message); }
+  return { id: eq.id, status, latencia, perda, coleta, erro_api: erroApi };
 }
 
 export async function verificarTodos() {
   const eqs = all('SELECT * FROM equipamentos WHERE monitorar = 1');
   const res = await Promise.all(eqs.map(verificarEquipamento));
   run(`DELETE FROM metricas WHERE coletado_em < datetime('now','-30 days','localtime')`);
+  try { verificarPendencias(); } catch (e) { console.error('[noc]', e.message); }
   return res;
 }
 

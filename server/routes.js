@@ -5,6 +5,11 @@ import * as svc from './services.js';
 import * as ins from './insights.js';
 import * as ia from './ai.js';
 import { verificarTodos, verificarEquipamento } from './monitor.js';
+import crypto from 'node:crypto';
+import { cfg, setCfg, todasCfg, notificarDono, registrarAcao, CHAVES_SECRETAS } from './notificar.js';
+import { receberMensagem, responderHumano, lerWebhook } from './atendente.js';
+import { coletarRB, pingDaRB, equipamentoMikrotik } from './mikrotik.js';
+import { resolverIncidente } from './noc.js';
 
 export const api = Router();
 
@@ -20,6 +25,17 @@ api.post('/login', h((req) => {
   return r;
 }));
 
+// ---------- Assistente virtual: entrada de mensagens do WhatsApp (gateway) ----------
+// Configure no gateway (Evolution API, Z-API...) a URL: https://SEU-SERVIDOR/api/whatsapp/entrada/<token>
+api.post('/whatsapp/entrada/:token', async (req, res) => {
+  const esperado = Buffer.from(cfg('webhook_token'));
+  const recebido = Buffer.from(String(req.params.token || ''));
+  if (esperado.length !== recebido.length || !crypto.timingSafeEqual(esperado, recebido)) return res.status(403).json({ erro: 'token inválido' });
+  const m = lerWebhook(req.body);
+  if (!m || !m.texto.trim()) return res.json({ ok: true, ignorado: true });
+  try { res.json(await receberMensagem(m)); } catch (e) { res.status(400).json({ erro: e.message }); }
+});
+
 api.use(exigirLogin);
 api.post('/logout', h((req) => { logout(req.token); return { ok: true }; }));
 api.get('/me', h((req) => ({ ...req.usuario, ia_configurada: ia.iaConfigurada() })));
@@ -27,8 +43,10 @@ api.get('/me', h((req) => ({ ...req.usuario, ia_configurada: ia.iaConfigurada() 
 // ---------- CRUD genérico ----------
 const colunas = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name).filter((c) => !['id', 'criado_em'].includes(c));
 
-function crud(rota, tabela, { busca = [], listaSql, ordem = 'id DESC', perfisEscrita = [] } = {}) {
+function crud(rota, tabela, { busca = [], listaSql, ordem = 'id DESC', perfisEscrita = [], ocultar = [] } = {}) {
   const cols = colunas(tabela);
+  // campos secretos (ex.: senha da API da RB) nunca voltam para o navegador
+  const limpar = (r) => { for (const k of ocultar) if (k in r) r[k] = r[k] ? '••••••' : ''; return r; };
   const escrita = perfisEscrita.length ? [exigirPerfil(...perfisEscrita)] : [];
   api.get(`/${rota}`, h((req) => {
     const where = [], params = [];
@@ -41,26 +59,28 @@ function crud(rota, tabela, { busca = [], listaSql, ordem = 'id DESC', perfisEsc
     }
     const base = listaSql || `SELECT t.* FROM ${tabela} t`;
     const lim = Math.min(Number(req.query.limite) || 500, 2000);
-    return all(`${base} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${ordem} LIMIT ${lim}`, ...params);
+    return all(`${base} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${ordem} LIMIT ${lim}`, ...params).map(limpar);
   }));
   api.get(`/${rota}/:id`, h((req) => {
     const r = get(`SELECT * FROM ${tabela} WHERE id = ?`, req.params.id);
     if (!r) throw new Error('Registro não encontrado');
-    return r;
+    return limpar(r);
   }));
   api.post(`/${rota}`, ...escrita, h((req) => {
     const dados = Object.fromEntries(Object.entries(req.body || {}).filter(([k, v]) => cols.includes(k) && v !== ''));
     if (!Object.keys(dados).length) throw new Error('Nenhum dado informado');
     const k = Object.keys(dados);
     const r = run(`INSERT INTO ${tabela} (${k.join(',')}) VALUES (${k.map(() => '?').join(',')})`, ...Object.values(dados));
-    audit(req.usuario.nome, 'criar', tabela, Number(r.lastInsertRowid), JSON.stringify(dados));
+    audit(req.usuario.nome, 'criar', tabela, Number(r.lastInsertRowid), JSON.stringify(limpar({ ...dados })));
     return { id: Number(r.lastInsertRowid) };
   }));
   api.put(`/${rota}/:id`, ...escrita, h((req) => {
-    const dados = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => cols.includes(k)).map(([k, v]) => [k, v === '' ? null : v]));
+    const dados = Object.fromEntries(Object.entries(req.body || {})
+      .filter(([k, v]) => cols.includes(k) && !(ocultar.includes(k) && (v === '' || String(v).startsWith('••'))))
+      .map(([k, v]) => [k, v === '' ? null : v]));
     if (!Object.keys(dados).length) throw new Error('Nenhum dado informado');
     run(`UPDATE ${tabela} SET ${Object.keys(dados).map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...Object.values(dados), req.params.id);
-    audit(req.usuario.nome, 'editar', tabela, Number(req.params.id), JSON.stringify(dados));
+    audit(req.usuario.nome, 'editar', tabela, Number(req.params.id), JSON.stringify(limpar({ ...dados })));
     return { ok: true };
   }));
   api.delete(`/${rota}/:id`, exigirPerfil(), h((req) => {
@@ -80,7 +100,7 @@ crud('clientes', 'clientes', {
 crud('equipamentos', 'equipamentos', {
   busca: ['nome', 'ip', 'local', 'modelo'],
   listaSql: `SELECT t.*, (SELECT COUNT(*) FROM clientes c WHERE c.equipamento_id=t.id AND c.status!='cancelado') clientes FROM equipamentos t`,
-  ordem: 't.nome', perfisEscrita: ['tecnico'],
+  ordem: 't.nome', perfisEscrita: ['tecnico'], ocultar: ['api_senha'],
 });
 crud('produtos', 'produtos', { busca: ['nome', 'sku', 'categoria'], ordem: 'nome' });
 crud('despesas', 'despesas', { busca: ['descricao', 'categoria'], ordem: 'vencimento DESC', perfisEscrita: ['financeiro'] });
@@ -214,6 +234,80 @@ api.post('/ia/chat', h((req) => ia.chat(req.body || {}, req.usuario)));
 api.post('/ia/mensagem', h((req) => ia.gerarMensagem(req.body || {})));
 api.post('/ia/diagnostico/:id', h((req) => ia.diagnosticoOS(req.params.id)));
 
+// ---------- Assistente virtual ----------
+api.get('/assistente/resumo', h(() => {
+  const rbs = all('SELECT * FROM equipamentos WHERE monitorar=1').filter(equipamentoMikrotik).map((e) => {
+    const serie = all('SELECT cpu, mem_pct, temperatura, pppoe_ativos, uptime_seg, interfaces, coletado_em FROM rb_coletas WHERE equipamento_id=? ORDER BY id DESC LIMIT 120', e.id).reverse();
+    const ult = serie[serie.length - 1];
+    return {
+      id: e.id, nome: e.nome, modelo: e.modelo, ip: e.ip, local: e.local, status: e.status, modo: e.modo_monitor,
+      ultima: ult ? { ...ult, interfaces: JSON.parse(ult.interfaces || '[]') } : null,
+      serie: serie.map(({ interfaces, ...s }) => s),
+    };
+  });
+  return {
+    config: todasCfg(),
+    ia: ia.iaConfigurada(),
+    rbs,
+    incidentes: all(`SELECT i.*, e.nome equipamento FROM incidentes i LEFT JOIN equipamentos e ON e.id=i.equipamento_id ORDER BY i.status='aberto' DESC, i.id DESC LIMIT 60`),
+    acoes: all('SELECT * FROM assistente_acoes ORDER BY id DESC LIMIT 80'),
+    atendimentos: all(`SELECT a.*, c.nome cliente, (SELECT texto FROM atendimento_msgs m WHERE m.atendimento_id=a.id ORDER BY m.id DESC LIMIT 1) ultima_msg,
+                       (SELECT COUNT(*) FROM atendimento_msgs m WHERE m.atendimento_id=a.id) msgs
+                       FROM atendimentos a LEFT JOIN clientes c ON c.id=a.cliente_id ORDER BY a.status='humano' DESC, a.atualizado_em DESC LIMIT 50`),
+    hoje: {
+      incidentes: get(`SELECT COUNT(*) n FROM incidentes WHERE date(criado_em)=date('now','localtime')`).n,
+      atendimentos: get(`SELECT COUNT(*) n FROM atendimentos WHERE date(criado_em)=date('now','localtime')`).n,
+      resolvidos_sem_humano: get(`SELECT COUNT(*) n FROM atendimentos WHERE date(criado_em)=date('now','localtime') AND status!='humano'`).n,
+      acoes: get(`SELECT COUNT(*) n FROM assistente_acoes WHERE date(criado_em)=date('now','localtime')`).n,
+    },
+  };
+}));
+api.get('/assistente/atendimentos/:id', h((req) => ({
+  atendimento: get('SELECT a.*, c.nome cliente FROM atendimentos a LEFT JOIN clientes c ON c.id=a.cliente_id WHERE a.id=?', req.params.id),
+  mensagens: all('SELECT * FROM atendimento_msgs WHERE atendimento_id=? ORDER BY id', req.params.id),
+})));
+api.post('/assistente/atendimentos/:id/responder', h((req) => responderHumano(req.params.id, String(req.body?.texto || '').trim() || (() => { throw new Error('Escreva a mensagem'); })(), req.usuario)));
+api.post('/assistente/atendimentos/:id/status', h((req) => {
+  const st = req.body?.status;
+  if (!['assistente', 'humano', 'encerrado'].includes(st)) throw new Error('Status inválido');
+  run('UPDATE atendimentos SET status=? WHERE id=?', st, req.params.id);
+  return { ok: true };
+}));
+api.post('/assistente/simular', h((req) => receberMensagem({ telefone: req.body?.telefone, texto: req.body?.texto, canal: 'simulador', enviar: false })));
+api.put('/assistente/config', exigirPerfil(), h((req) => {
+  const permitidas = Object.keys(todasCfg());
+  for (const [k, v] of Object.entries(req.body || {})) {
+    if (!permitidas.includes(k)) continue;
+    if (CHAVES_SECRETAS.includes(k) && String(v).startsWith('••')) continue; // valor mascarado: mantém
+    setCfg(k, v);
+  }
+  audit(req.usuario.nome, 'config_assistente', 'configuracoes', null, Object.keys(req.body || {}).join(', '));
+  return todasCfg();
+}));
+api.post('/assistente/testar-aviso', exigirPerfil(), h(async () => {
+  const r = await notificarDono('✅ Teste do assistente virtual: os avisos estão chegando.');
+  registrarAcao('noc', 'teste_aviso', `Telegram: ${r.telegram ? 'ok' : 'não'}, WhatsApp: ${r.whatsapp ? 'ok' : 'não'}`);
+  return r;
+}));
+api.post('/assistente/testar-rb/:id', h(async (req) => {
+  const eq = get('SELECT * FROM equipamentos WHERE id=?', req.params.id);
+  if (!eq) throw new Error('Equipamento não encontrado');
+  return coletarRB(eq);
+}));
+api.post('/assistente/ping/:id', h(async (req) => {
+  const eq = get('SELECT * FROM equipamentos WHERE id=?', req.params.id);
+  const alvo = String(req.body?.endereco || '').trim();
+  if (!eq) throw new Error('Equipamento não encontrado');
+  if (!/^[\w.:-]{2,100}$/.test(alvo)) throw new Error('Endereço inválido');
+  return pingDaRB(eq, alvo, 4);
+}));
+api.post('/incidentes/:id/resolver', h(async (req) => {
+  const inc = get('SELECT * FROM incidentes WHERE id=?', req.params.id);
+  if (!inc) throw new Error('Incidente não encontrado');
+  if (inc.referencia) await resolverIncidente(inc.referencia, `encerrado manualmente por ${req.usuario.nome}`);
+  else run(`UPDATE incidentes SET status='resolvido', resolvido_em=datetime('now','localtime') WHERE id=?`, inc.id);
+  return { ok: true };
+}));
 // ---------- Administração ----------
 api.get('/usuarios', exigirPerfil(), h(() => all('SELECT id, nome, email, perfil, criado_em FROM usuarios ORDER BY nome')));
 api.post('/usuarios', exigirPerfil(), h((req) => {
