@@ -121,6 +121,16 @@ atendente de WhatsApp, financeiro, estoque, comunicação e copiloto. Para insta
 `ProvedorIA-completo.gs` (gerado por `montar.sh`) em script.new e implante como App da Web — as instruções
 estão no começo do arquivo. Testes: `node --test google-apps-script/teste/`.
 
+### Estoque rígido (`Estoque.gs`)
+
+- Cada movimento recebe um protocolo (`MOV-000001`) e um selo SHA-256 encadeado. Editar, apagar ou
+  inserir linhas na aba Movimentações é detectado pela verificação de integridade (todo dia às 7h).
+- Retirada e devolução exigem o PIN do técnico. ONU e roteador são controlados por serial.
+- Instalação exige foto (salva no Drive) e, se ligado, GPS. Estorno exige motivo e avisa o dono.
+- Bloqueio do técnico por material parado há muitos dias ou acima do limite em R$; conferência física;
+  alerta de consumo fora do normal; pedidos de material; relatório do mês por técnico.
+- App do técnico no celular: o mesmo link `/exec` com `?app=tecnico` (entra com nome e PIN).
+
 ## Testes
 
 ```bash

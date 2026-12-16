@@ -32,7 +32,7 @@ class Planilha {
       getFormulas: () => grade((a, b) => (a === 1 ? (sh.f[b - 1] || '') : '')),
       getValue: () => sh.cel(r, c), getFormula: () => (r === 1 ? sh.f[c - 1] || '' : ''),
       setValue: v => { sh.set(r, c, typeof v === 'string' && v[0] === "'" ? v.slice(1) : v); return rg; },
-      setValues: vs => { vs.forEach((l, i) => l.forEach((v, j) => sh.set(r + i, c + j, v))); return rg; },
+      setValues: vs => { vs.forEach((l, i) => l.forEach((v, j) => sh.set(r + i, c + j, typeof v === 'string' && v[0] === "'" ? v.slice(1) : v))); return rg; },
       setFontWeight: () => rg, setBackground: () => rg, setFontColor: () => rg
     };
     return rg;
@@ -70,7 +70,7 @@ function criarPlanilhas() {
   add('Ordens de serviço', [{ h: 'Nº', fn: (l, sh) => l[1] ? sh.d.indexOf(l) : '' }, 'Cliente', 'Tipo', 'Prioridade', 'Status', 'Data de abertura', 'Agendada para', 'Técnico', 'Descrição do problema', 'Solução aplicada', 'Concluída em',
     { h: 'Dias em aberto', fn: () => '' }, { h: 'Pontuação de prioridade', fn: () => '' }, { h: 'Bairro', fn: () => '' }, { h: 'WhatsApp do cliente', fn: () => '' }]);
   add('Estoque', ['Código', 'Produto', 'Categoria', 'Unidade', 'Estoque mínimo', 'Custo unitário (R$)', { h: 'Entradas', fn: () => '' }, { h: 'Saídas', fn: () => '' }, { h: 'Ajustes', fn: () => '' },
-    { h: 'Saldo atual', fn: l => l[0] ? abas['Movimentações'].d.slice(1).filter(m => m[2] === l[0]).reduce((a, m) => a + (m[1] === 'Entrada' ? +m[4] : -m[4]), 0) : '' },
+    { h: 'Saldo atual', fn: l => l[0] ? abas['Movimentações'].d.slice(1).filter(m => m[2] === l[0]).reduce((a, m) => a + ({ 'Entrada': 1, 'Devolução': 1, 'Ajuste': 1, 'Saída': -1, 'Comodato': -1 }[m[1]] || 0) * m[4], 0) : '' },
     { h: 'Situação', fn: () => 'OK' }, { h: 'Saídas nos últimos 90 dias', fn: () => '' }, { h: 'Dias até acabar', fn: () => '' }, { h: 'Comprar (quantidade sugerida)', fn: () => 0 }, { h: 'Valor em estoque (R$)', fn: () => 0 }]);
   abas.Estoque.d.push(['ONU-WIFI6', 'ONU GPON Wi-Fi 6', 'ONU', 'un', 10, 189]);
   add('Movimentações', ['Data', 'Tipo', 'Código do produto', { h: 'Produto', fn: l => { if (!l[2]) return ''; const e = abas.Estoque.d.find(x => x[0] === l[2]); return e ? e[1] : 'Código não cadastrado'; } }, 'Quantidade', 'Cliente', 'Serial / MAC', 'Responsável', 'Fornecedor / nota fiscal', 'Observação']);
@@ -108,10 +108,14 @@ function criarGoogle(opcoes) {
     UrlFetchApp: { fetch: (u, o) => { fetches.push({ u, o }); if (opcoes.fetch) return opcoes.fetch(u, o); return { getResponseCode: () => 200, getContentText: () => '{}' }; } },
     HtmlService: { createHtmlOutputFromFile: () => ({ setTitle() { return this; }, addMetaTag() { return this; }, setXFrameOptionsMode() { return this; } }), XFrameOptionsMode: { ALLOWALL: 1 } },
     ContentService: { createTextOutput: t => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
+    DriveApp: { getFolderById: () => { throw new Error('x'); }, createFolder: () => ({ getId: () => 'PASTA', createFile: b => ({ getUrl: () => 'https://drive.google.com/file/' + b.nome }) }) },
     console
   };
+  g.Utilities.base64Decode = s => Array.from(Buffer.from(s, 'base64'));
+  g.Utilities.newBlob = (b, t, nome) => ({ nome });
   const ctx = vm.createContext(g);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Codigo.gs'), 'utf8'), ctx, { filename: 'Codigo.gs' });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Estoque.gs'), 'utf8'), ctx, { filename: 'Estoque.gs' });
   return { ctx, ss, props, cache, gatilhos, emails, fetches };
 }
 

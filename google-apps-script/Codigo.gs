@@ -15,17 +15,24 @@ var ABAS_NOVAS = {
   'Leituras RB': ['Data', 'RB', 'Status', 'CPU %', 'Memória %', 'Temperatura', 'Clientes PPPoE'],
   'Incidentes': ['Data', 'RB', 'Tipo', 'Gravidade', 'Descrição', 'O que fazer', 'Status', 'Resolvido em', 'Chave', 'OS aberta'],
   'Atendimentos': ['Data', 'Telefone', 'Cliente', 'Mensagem do cliente', 'Resposta', 'Quem respondeu'],
-  'Registro do assistente': ['Data', 'Ação', 'Detalhe']
+  'Registro do assistente': ['Data', 'Ação', 'Detalhe'],
+  'Técnicos': ['Nome', 'WhatsApp', 'CPF', 'Ativo', 'Limite em mãos (R$)', 'Observações'],
+  'Seriais': ['Serial / MAC', 'Código do produto', 'Produto', 'Situação', 'Técnico', 'Cliente', 'Nº OS', 'Atualizado em', 'Último protocolo'],
+  'Pedidos de material': ['Data', 'Técnico', 'Código do produto', 'Produto', 'Quantidade', 'Para que (OS / cliente)', 'Situação', 'Resposta', 'Protocolos'],
+  'Conferências': ['Data', 'Técnico', 'Código do produto', 'Produto', 'Sistema diz', 'Contado', 'Diferença', 'Seriais faltando', 'Resultado', 'Protocolos']
 };
 
 // Abas que a tela pode ler e gravar.
-var ABAS_EDITAVEIS = ['Clientes', 'Faturas', 'Ordens de serviço', 'Estoque', 'Movimentações', 'Equipamentos',
+// Movimentações NÃO entra aqui: o estoque só muda por movimentos assinados (Estoque.gs), nunca por edição.
+var ABAS_EDITAVEIS = ['Clientes', 'Faturas', 'Ordens de serviço', 'Estoque', 'Equipamentos',
                       'Despesas', 'Planos', 'RBs', 'Incidentes'];
 
 /* ============================== Entrada web ============================== */
 
 function doGet(e) {
-  var saida = typeof paginaHtml_ === 'function' ? HtmlService.createHtmlOutput(paginaHtml_()) : HtmlService.createHtmlOutputFromFile('Index');
+  var html = typeof paginaHtml_ === 'function' ? paginaHtml_() : HtmlService.createHtmlOutputFromFile('Index').getContent();
+  if (e && e.parameter && e.parameter.app === 'tecnico') html = html.replace("var MODO = 'escritorio';", "var MODO = 'tecnico';");
+  var saida = HtmlService.createHtmlOutput(html);
   return saida
     .setTitle('ProvedorIA')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -58,7 +65,8 @@ function doPost(e) {
 
 // Funções que a tela pode chamar (todas, menos as de login, exigem o token de acesso).
 var PUBLICAS = ['situacaoAcesso', 'criarSenha', 'entrar', 'sair', 'carregarTudo', 'salvarLinha', 'apagarLinha',
-  'gerarFaturasDoMes', 'darBaixaFatura', 'concluirOS', 'movimentarEstoque', 'salvarRB', 'lerRBAgora',
+  'gerarFaturasDoMes', 'darBaixaFatura', 'concluirOS', 'movimentarEstoque', 'estornarMovimento', 'salvarTecnico',
+  'conferirTecnico', 'verificarIntegridade', 'historicoSerial', 'entrarTecnico', 'meuMaterial', 'registrarUsoTecnico', 'pedirMaterial', 'recusarPedido', 'relatorioEstoque', 'salvarRB', 'lerRBAgora',
   'pingPelaRB', 'resolverIncidente', 'perguntarCopiloto', 'escreverMensagem', 'salvarConfig', 'lerConfig',
   'ligarAutomacoes', 'testarAviso', 'simularAtendimento', 'bloquearCliente', 'trocarSenha', 'leiturasDaRB'];
 
@@ -109,7 +117,7 @@ function garantirAba_(nome) {
 }
 
 /** Lê uma aba inteira como lista de objetos {cabeçalho: valor}, com _linha. */
-function lerAba_(nome) {
+function lerAba_(nome, cru) {
   var sh = nome in ABAS_NOVAS ? garantirAba_(nome) : planilha_().getSheetByName(nome);
   if (!sh) return [];
   var ult = sh.getLastRow(), cols = sh.getLastColumn();
@@ -123,7 +131,7 @@ function lerAba_(nome) {
     for (var c = 0; c < cab.length; c++) {
       if (!cab[c]) continue;
       var v = lin[c];
-      if (ehData_(v)) v = fmtData_(v, (v.getHours() || v.getMinutes()) ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy');
+      if (ehData_(v) && !cru) v = fmtData_(v, (v.getHours() || v.getMinutes()) ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy');
       if (v !== '' && v !== null) vazio = false;
       o[cab[c]] = v;
     }
@@ -256,7 +264,8 @@ function ligarAutomacoes(token) {
 var CONFIG_PADRAO = {
   nome_provedor: '', email_avisos: '', telegram_token: '', telegram_chat: '', whatsapp_url: '', whatsapp_token: '',
   anthropic_key: '', pix_chave: '', whatsapp_dono: '', cpu_alerta: '90', temp_alerta: '70', queda_pppoe_pct: '30', os_apos_min: '15',
-  bloqueio_automatico: 'nao', bloqueio_na_rb: 'nao', avisos_email: 'sim'
+  bloqueio_automatico: 'nao', bloqueio_na_rb: 'nao', avisos_email: 'sim',
+  estoque_dias_alerta: '7', estoque_dias_bloqueio: '15', estoque_exige_pin: 'sim', estoque_exige_foto: 'sim', estoque_exige_gps: 'nao'
 };
 var CONFIG_SECRETAS = ['telegram_token', 'whatsapp_token', 'anthropic_key'];
 
@@ -279,6 +288,7 @@ function lerConfig(token) {
   o.nome_provedor = nomeProvedor_();
   o.email_dono = Session.getEffectiveUser().getEmail();
   o.webhook = ScriptApp.getService().getUrl() + '?wa=' + prop('webhook_token');
+  o.app_tecnico = ScriptApp.getService().getUrl() + '?app=tecnico';
   o.automacao_ligada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'monitorar'; });
   return o;
 }
@@ -304,7 +314,7 @@ function carregarTudo(token) {
     faturas: lerAba_('Faturas'),
     os: lerAba_('Ordens de serviço'),
     estoque: lerAba_('Estoque'),
-    movimentacoes: lerAba_('Movimentações').slice(-200),
+    movimentacoes: lerAba_('Movimentações').slice(-500),
     equipamentos: lerAba_('Equipamentos'),
     despesas: lerAba_('Despesas'),
     planos: lerAba_('Planos'),
@@ -317,6 +327,15 @@ function carregarTudo(token) {
     automacao: ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'monitorar'; }),
     agora: fmtData_(agora_())
   };
+  d.tecnicos = lerAba_('Técnicos');
+  d.appTecnico = ScriptApp.getService().getUrl() + '?app=tecnico';
+  d.pedidos = lerAba_('Pedidos de material').slice(-100);
+  d.conferencias = lerAba_('Conferências').slice(-100);
+  d.cfgEstoque = { dias_alerta: cfgEst_('estoque_dias_alerta', '7'), dias_bloqueio: cfgEst_('estoque_dias_bloqueio', '15'), exige_pin: cfgEst_('estoque_exige_pin', 'sim'), exige_foto: cfgEst_('estoque_exige_foto', 'sim'), exige_gps: cfgEst_('estoque_exige_gps', 'nao') };
+  d.seriais = lerAba_('Seriais');
+  d.materialTecnicos = materialComTecnicos_();
+  d.alertasEstoque = alertasEstoque_(d.materialTecnicos);
+  d.integridade = prop('integridade_ultima') ? JSON.parse(prop('integridade_ultima')) : null;
   d.rbs.forEach(function (r) { var e = estado_(r['Nome']); r._ifs = e.ultimaColeta ? e.ultimaColeta.interfaces : []; });
   return d;
 }
@@ -343,6 +362,10 @@ function apagarLinha(token, aba, linha) {
   if (linha < 2) throw new Error('Linha inválida.');
   return comTrava_(function () {
     var sh = planilha_().getSheetByName(aba);
+    if (aba === 'Estoque') {
+      var cod = sh.getRange(linha, 1).getValue();
+      if (lerAba_('Movimentações').some(function (m) { return m['Código do produto'] === cod; })) throw new Error('Este produto já tem movimentações e não pode ser apagado.');
+    }
     if (aba === 'RBs') { var nome = sh.getRange(linha, 1).getValue(); props_().deleteProperty('rbsenha_' + nome); }
     sh.deleteRow(linha);
     registrar_('Apagou linha de ' + aba, 'linha ' + linha);
@@ -426,17 +449,7 @@ function concluirOS(token, linha, solucao) {
   });
 }
 
-function movimentarEstoque(token, mov) {
-  exigir_(token);
-  if (!mov || !mov['Código do produto'] || !(num_(mov['Quantidade']) > 0)) throw new Error('Informe o produto e a quantidade.');
-  return comTrava_(function () {
-    mov['Data'] = mov['Data'] || fmtData_(agora_(), 'dd/MM/yyyy');
-    mov['Quantidade'] = num_(mov['Quantidade']);
-    gravarObjeto_('Movimentações', null, mov);
-    registrar_('Estoque: ' + mov['Tipo'], mov['Código do produto'] + ' x' + mov['Quantidade']);
-    return true;
-  });
-}
+// Movimentação de estoque: ver Estoque.gs (controle rígido com técnicos, seriais, PIN, foto e assinatura).
 
 /* ============================== RB MikroTik (API REST do RouterOS 7) ============================== */
 
@@ -764,6 +777,7 @@ function rotinaDiaria() {
     });
   }
   var r = resumo_();
+  try { verificarIntegridade_(); var ae = alertasEstoque_(); if (ae.length) r += '\n\nESTOQUE:\n' + ae.map(function (a) { return '• ' + a.texto; }).join('\n'); } catch (e) { r += '\n\n(Erro ao conferir estoque: ' + e.message + ')'; }
   avisarDono_('☀️ Bom dia — resumo do ' + nomeProvedor_(), r + (bloqueados.length ? '\n\nBloqueados hoje por atraso: ' + bloqueados.join(', ') : ''));
 }
 

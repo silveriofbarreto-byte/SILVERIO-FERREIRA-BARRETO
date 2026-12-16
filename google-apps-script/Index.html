@@ -46,6 +46,7 @@ tr:hover td{background:#0f1930}.tw{overflow:auto}
 <div id="modal"><div class="card" id="mc"></div></div>
 <div id="toast"></div>
 <script>
+var MODO = 'escritorio';
 var TK = '', D = null, PAG = 'painel', TIMER = null;
 var $ = function (s) { return document.querySelector(s); };
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -72,6 +73,7 @@ function apiT(fn) { var a = Array.prototype.slice.call(arguments, 1); return api
 
 /* ---------------- Login ---------------- */
 function telaLogin() {
+  $('#login').style.maxWidth = ''; $('#login').style.margin = '';
   $('#app').style.display = 'none'; $('#login').style.display = 'block';
   $('#login').innerHTML = '<div class="card"><h2 style="margin-top:0">⚡ Provedor<b style="color:var(--az)">IA</b></h2><div class="vazio">Carregando…</div></div>';
   api('situacaoAcesso').then(function (s) {
@@ -79,7 +81,7 @@ function telaLogin() {
     $('#login').innerHTML = '<div class="card"><h2 style="margin-top:0">⚡ Provedor<b style="color:var(--az)">IA</b></h2><div class="sub">' + esc(s.nome) + '</div>' +
       (criar ? '<p>Primeiro acesso: crie a senha do sistema (mínimo 6 caracteres).</p>' : '') +
       '<label>Senha</label><input type="password" id="sn" autofocus>' + (criar ? '<label>Repita a senha</label><input type="password" id="sn2">' : '') +
-      '<div style="margin-top:14px"><button class="pri" id="be">' + (criar ? 'Criar senha e entrar' : 'Entrar') + '</button></div><div id="le" style="color:#f87171;margin-top:10px"></div></div>';
+      '<div style="margin-top:14px"><button class="pri" id="be">' + (criar ? 'Criar senha e entrar' : 'Entrar') + '</button></div><div id="le" style="color:#f87171;margin-top:10px"></div>' + (criar ? '' : '<div style="margin-top:16px"><a href="javascript:void 0" onclick="appTecnico()">🧑‍🔧 Sou técnico — abrir o app do técnico</a></div>') + '</div>';
     function vai() {
       var p = $('#sn').value; $('#le').textContent = '';
       if (criar && p !== $('#sn2').value) { $('#le').textContent = 'As senhas não são iguais.'; return; }
@@ -100,7 +102,8 @@ function iniciar() {
   recarregar().then(function () { ir(location.hash.slice(1) || 'painel'); });
   clearInterval(TIMER); TIMER = setInterval(function () { if (!$('#modal').style.display || $('#modal').style.display === 'none') recarregar().then(function () { desenhar(true); }); }, 120000);
 }
-function recarregar() { return apiT('carregarTudo').then(function (d) { D = d; menu(); }).catch(function (e) { toast('Erro: ' + e.message, 6000); }); }
+var ULT = 0;
+function recarregar() { return apiT('carregarTudo').then(function (d) { D = d; ULT = Date.now(); menu(); }).catch(function (e) { toast('Erro: ' + e.message, 6000); }); }
 
 var PAGS = [
   ['painel', '📊 Painel'], ['rede', '📡 Rede / RBs'], ['incidentes', '🚨 Incidentes'], ['assistente', '🤖 Assistente'],
@@ -111,13 +114,13 @@ function menu() {
   var inc = D.incidentes.filter(function (i) { return i['Status'] === 'Aberto'; }).length;
   var off = D.rbs.filter(function (r) { return r['Status'] && r['Status'] !== 'Online'; }).length;
   var osa = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; }).length;
-  var b = { incidentes: inc, rede: off, os: osa };
+  var b = { incidentes: inc, rede: off, os: osa, estoque: (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; }).length + (D.alertasEstoque || []).filter(function (a) { return a.nivel === 'er'; }).length };
   $('#menu').innerHTML = '<h1>⚡ Provedor<b>IA</b></h1>' + PAGS.map(function (p) {
     return '<a href="#' + p[0] + '" class="' + (PAG === p[0] ? 'at' : '') + '">' + p[1] + (b[p[0]] ? '<span class="bdg">' + b[p[0]] + '</span>' : '') + '</a>';
   }).join('') + '<div style="margin-top:18px;padding:0 8px" class="sub mst">' + esc(D.nome) + '<br>' + (D.automacao ? '🟢 Vigia 24h ligado' : '🟡 Vigia 24h desligado') + '<br>' + (D.ia ? '🟢 IA ligada' : '⚪ IA em modo regras') + '<br><br><button class="pq" onclick="sair()">Sair</button></div>';
 }
 window.onhashchange = function () { ir(location.hash.slice(1)); };
-function ir(p) { if (!D) return; PAG = PAGS.some(function (x) { return x[0] === p; }) ? p : 'painel'; menu(); desenhar(); }
+function ir(p) { if (!D) return; PAG = PAGS.some(function (x) { return x[0] === p; }) ? p : 'painel'; menu(); desenhar(); if (Date.now() - ULT > 15000) recarregar().then(function () { desenhar(true); }); }
 function desenhar(silencioso) { if (!D) return; var y = window.scrollY; PAGINAS[PAG](); if (silencioso) window.scrollTo(0, y); }
 function topo(t, s, botoes) { return '<div class="topo"><div><h2>' + t + '</h2><div class="sub">' + (s || '') + '</div></div><div class="lin">' + (botoes || '') + '</div></div>'; }
 function chipStatus(s) {
@@ -193,6 +196,9 @@ PAGINAS.painel = function () {
   var risco = cli.filter(function (c) { return c['Risco de perder o cliente'] === 'Alto' && c['Status'] !== 'Cancelado'; });
   if (risco.length) atencao.push('⚠️ ' + risco.length + ' clientes com risco alto de cancelar — <a href="#clientes">ver</a>');
   if (osAb.length) atencao.push('🛠️ ' + osAb.length + ' ordens de serviço em aberto');
+  (D.alertasEstoque || []).forEach(function (a) { atencao.push((a.nivel === 'er' ? '🚫 ' : '📦 ') + esc(a.texto) + ' — <a href="#estoque">estoque</a>'); });
+  var pedPend = (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; }).length;
+  if (pedPend) atencao.push('📥 ' + pedPend + ' pedidos de material dos técnicos esperando — <a href="#estoque" onclick="EST_ABA=\'pedidos\'">ver</a>');
   $('#main').innerHTML = topo('Painel', esc(D.nome) + ' · atualizado ' + esc(D.agora), '<button onclick="acao(Promise.resolve(),\'Atualizado\')">🔄 Atualizar</button>') +
     '<div class="grid g4">' + kpi('Clientes ativos', at.length, cli.length + ' cadastrados') + kpi('Receita mensal', brl(mrr), 'planos ativos') +
     kpi('Recebido no mês', brl(recebido), 'despesas pagas ' + brl(desp)) + kpi('Em atraso', brl(venc.reduce(function (a, f) { return a + num(f['Valor (R$)']); }, 0)), venc.length + ' faturas', venc.length ? 'var(--vm)' : '') +
@@ -379,27 +385,233 @@ function formOS(l) {
 }
 function concluir(l) { var s = prompt('O que foi feito para resolver?'); if (s !== null) acao(apiT('concluirOS', l, s), 'OS concluída'); }
 
-/* ---------- Estoque ---------- */
+/* ---------- Estoque (controle rígido) ---------- */
+var EST_ABA = 'almox';
+var NOMES_ACAO = { entrada: '⬇️ Entrada (compra)', retirada: '🧑‍🔧 Retirada pelo técnico', devolucao: '↩️ Devolução do técnico', uso: '🏠 Instalado no cliente', perda: '🚫 Perda / extravio', comodato: '📦 Comodato direto (sem técnico)', ajuste: '⚖️ Ajuste de inventário', cadastrar_seriais: '🏷️ Cadastrar seriais do estoque atual' };
+function prodPorCod(c) { return D.estoque.filter(function (e) { return String(e['Código']) === String(c); })[0] || {}; }
+function seriado(p) { var v = String(p['Controle por serial'] || ''); return v ? v === 'Sim' : ['ONU', 'Roteador'].indexOf(String(p['Categoria'])) >= 0; }
 PAGINAS.estoque = function () {
   var total = D.estoque.reduce(function (a, e) { return a + num(e['Valor em estoque (R$)']); }, 0);
-  $('#main').innerHTML = topo('Estoque', 'Valor em estoque: ' + brl(total), '<button class="pri" onclick="formMov(\'Entrada\')">⬇️ Entrada</button><button class="pri" onclick="formMov(\'Saída\')">⬆️ Saída</button><button onclick="formProduto()">+ Produto</button>') +
-    '<div class="card">' + tabela([['Produto', function (e) { return '<b>' + esc(e['Produto']) + '</b><div class="sub">' + esc(e['Código']) + ' · ' + esc(e['Categoria']) + '</div>'; }], ['Saldo', function (e) { return '<b>' + esc(e['Saldo atual']) + '</b> ' + esc(e['Unidade']) + '<div class="sub">mínimo ' + esc(e['Estoque mínimo']) + '</div>'; }],
-      ['Situação', function (e) { return chipStatus(e['Situação']); }], ['Previsão', function (e) { return (e['Dias até acabar'] !== '' ? 'acaba em ~' + esc(e['Dias até acabar']) + ' dias' : '—') + (num(e['Comprar (quantidade sugerida)']) ? '<div style="color:var(--am)">comprar ' + esc(e['Comprar (quantidade sugerida)']) + '</div>' : ''); }],
-      ['Valor', function (e) { return brl(e['Valor em estoque (R$)']); }], ['', function (e) { return '<button class="pq" onclick="formProduto(' + e._linha + ')">Editar</button>'; }]], D.estoque, 'Nenhum produto cadastrado.') + '</div>' +
-    '<div class="card" style="margin-top:12px"><h3>Últimas movimentações</h3>' + tabela([['Data', function (m) { return esc(m['Data']); }], ['Tipo', function (m) { return chipStatus(m['Tipo'] === 'Entrada' ? 'OK' : m['Tipo']) .replace('OK', 'Entrada'); }], ['Produto', function (m) { return esc(m['Produto']) + ' <b>x' + esc(m['Quantidade']) + '</b>'; }],
-      ['Para / de', function (m) { return esc(m['Cliente'] || m['Fornecedor / nota fiscal']) + '<div class="sub">' + esc(m['Serial / MAC']) + '</div>'; }], ['Responsável', function (m) { return esc(m['Responsável']); }]], D.movimentacoes.slice().reverse().slice(0, 50)) + '</div>';
+  var mt = D.materialTecnicos || {}, comTec = Object.keys(mt).reduce(function (a, t) { return a + mt[t].valor; }, 0);
+  var pend = (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; });
+  var integ = D.integridade;
+  var abas = [['almox', '🏬 Almoxarifado'], ['tecnicos', '🧑‍🔧 Com os técnicos'], ['pedidos', '📥 Pedidos' + (pend.length ? ' (' + pend.length + ')' : '')], ['movs', '📜 Movimentos'], ['seriais', '🏷️ Seriais'], ['equipe', '👷 Técnicos'], ['confs', '📋 Conferências'], ['relat', '📊 Relatório do mês']];
+  var h = topo('Estoque — controle rígido', 'Almoxarifado ' + brl(total) + ' · com os técnicos ' + brl(comTec) + ' · ' + (integ ? (integ.ok ? '🔒 integridade OK (' + esc(integ.quando) + ')' : '<b style="color:#f87171">🚨 ' + esc(integ.problema) + '</b>') : 'integridade ainda não verificada'),
+    '<button class="pri" onclick="formMov(\'retirada\')">🧑‍🔧 Retirada</button><button class="pri" onclick="formMov(\'devolucao\')">↩️ Devolução</button><button onclick="formMov(\'uso\')">🏠 Instalado</button><button onclick="formMov(\'entrada\')">⬇️ Entrada</button><button onclick="menuMov()">Mais…</button>');
+  var al = D.alertasEstoque || [];
+  if (al.length) h += '<div class="card" style="margin-bottom:12px;border-color:#7f1d1d"><h3>⚠️ Atenção no estoque</h3><div class="feed">' + al.map(function (a) { return '<div><span class="chip ' + a.nivel + '">' + (a.nivel === 'er' ? 'grave' : 'atenção') + '</span> ' + esc(a.texto) + '</div>'; }).join('') + '</div></div>';
+  h += '<div class="lin" style="margin-bottom:10px">' + abas.map(function (a) { return '<button class="pq' + (EST_ABA === a[0] ? ' pri' : '') + '" onclick="EST_ABA=\'' + a[0] + '\';PAGINAS.estoque()">' + a[1] + '</button>'; }).join('') + '</div><div class="card">';
+  if (EST_ABA === 'almox') h += tabela([['Produto', function (e) { return '<b>' + esc(e['Produto']) + '</b><div class="sub">' + esc(e['Código']) + ' · ' + esc(e['Categoria']) + (seriado(e) ? ' · 🏷️ por serial' : '') + '</div>'; }], ['No almoxarifado', function (e) { return '<b>' + esc(e['Saldo atual']) + '</b> ' + esc(e['Unidade']) + '<div class="sub">mínimo ' + esc(e['Estoque mínimo']) + '</div>'; }],
+      ['Com técnicos', function (e) { var q = 0; Object.keys(mt).forEach(function (t) { q += (mt[t].itens[e['Código']] || { qtd: 0 }).qtd; }); return q ? q + ' ' + esc(e['Unidade']) : '—'; }],
+      ['Situação', function (e) { return chipStatus(e['Situação']) + (num(e['Comprar (quantidade sugerida)']) ? '<div style="color:var(--am)">comprar ' + esc(e['Comprar (quantidade sugerida)']) + '</div>' : ''); }], ['Valor', function (e) { return brl(e['Valor em estoque (R$)']); }],
+      ['', function (e) { return '<button class="pq" onclick="formProduto(' + e._linha + ')">Editar</button>'; }]], D.estoque, 'Nenhum produto.') + '<div style="margin-top:10px"><button class="pq" onclick="formProduto()">+ Produto</button></div>';
+  if (EST_ABA === 'tecnicos') {
+    var ts = Object.keys(mt).filter(function (t) { return Object.keys(mt[t].itens).length; });
+    h += ts.length ? ts.map(function (t) {
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="lin" style="justify-content:space-between"><b style="font-size:15px">🧑‍🔧 ' + esc(t) + '</b><span>' + brl(mt[t].valor) + ' em material <button class="pq" onclick="conferir(\'' + esc(t) + '\')">📋 Conferir</button></span></div>' +
+        tabela([['Material', function (k) { return esc(mt[t].itens[k].produto); }], ['Quantidade', function (k) { return mt[t].itens[k].qtd + ' ' + esc(mt[t].itens[k].unidade); }],
+          ['Há quanto tempo', function (k) { var d = mt[t].itens[k].dias; return '<span class="chip ' + (d >= num(D.cfgEstoque.dias_bloqueio) ? 'er' : d >= num(D.cfgEstoque.dias_alerta) ? 'al' : 'ok') + '">' + d + ' dias</span>'; }],
+          ['Seriais', function (k) { return esc(mt[t].seriais.filter(function (s) { var x = D.seriais.filter(function (y) { return String(y['Serial / MAC']) === s; })[0]; return x && String(x['Código do produto']) === k; }).join(', ')); }]], Object.keys(mt[t].itens)) + '</div>';
+    }).join('') : '<div class="vazio">Nenhum material com técnicos agora.</div>';
+  }
+  if (EST_ABA === 'pedidos') h += tabela([['Quando', function (p) { return esc(p['Data']); }], ['Técnico', function (p) { return '<b>' + esc(p['Técnico']) + '</b>'; }], ['Pedido', function (p) { return esc(p['Quantidade']) + ' x ' + esc(p['Produto']) + '<div class="sub">' + esc(p['Para que (OS / cliente)']) + '</div>'; }],
+      ['Situação', function (p) { return chipStatus(p['Situação'] === 'Pendente' ? 'Aberta' : p['Situação'] === 'Entregue' ? 'OK' : 'Cancelada').replace(/>[^<]+</, '>' + esc(p['Situação']) + '<') + '<div class="sub">' + esc(p['Protocolos'] || p['Resposta']) + '</div>'; }],
+      ['', function (p) { return p['Situação'] !== 'Pendente' ? '' : '<div class="lin"><button class="pq pri" onclick="formMov(\'retirada\',{tecnico:\'' + esc(p['Técnico']) + '\',codigo:\'' + esc(p['Código do produto']) + '\',quantidade:' + num(p['Quantidade']) + ',pedido:' + p._linha + '})">Entregar</button><button class="pq" onclick="var m=prompt(\'Motivo da recusa\');if(m!==null)acao(apiT(\'recusarPedido\',' + p._linha + ',m))">Recusar</button></div>'; }]],
+      (D.pedidos || []).slice().reverse(), 'Nenhum pedido dos técnicos.');
+  if (EST_ABA === 'movs') h += '<div class="lin" style="margin-bottom:8px"><input id="fm" placeholder="Filtrar: técnico, produto, cliente, serial, protocolo…" style="max-width:360px" value="' + esc(window.FM || '') + '"><button class="pq" onclick="acao(apiT(\'verificarIntegridade\').then(function(r){return r.ok?\'🔒 Integridade OK: \'+r.verificados+\' movimentos conferidos.\':\'🚨 \'+r.problema}))">🔒 Verificar integridade</button></div>' +
+    tabela([['Protocolo', function (m) { return '<b>' + esc(m['Protocolo'] || '—') + '</b><div class="sub">' + esc(m['Data']) + '</div>'; }], ['Movimento', function (m) { return esc(m['Tipo']) + ': <b>' + esc(m['Quantidade']) + '</b> ' + esc(m['Produto']) + (m['Serial / MAC'] ? '<div class="sub">🏷️ ' + esc(m['Serial / MAC']) + '</div>' : ''); }],
+      ['Com quem', function (m) { return esc(m['Técnico']) + (m['Cliente'] ? ' → ' + esc(m['Cliente']) : '') + (m['Nº OS'] ? ' (OS ' + esc(m['Nº OS']) + ')' : '') + '<div class="sub">' + esc(m['Fornecedor / nota fiscal']) + ' ' + esc(m['Observação']) + '</div>'; }],
+      ['Assinado', function (m) { return '<div class="sub">' + esc(m['Registrado por']) + '<br>' + esc(m['Confirmação']) + '</div>' + (m['Foto'] ? '<a target="_blank" href="' + esc(m['Foto']) + '">📷 foto</a> ' : '') + (m['Localização'] ? '<a target="_blank" href="https://maps.google.com/?q=' + esc(m['Localização']) + '">📍 local</a>' : ''); }],
+      ['', function (m) { return '<div class="lin">' + (m['Técnico'] ? recibo(m) : '') + (m['Protocolo'] && !/^Estorno/.test(m['Observação']) ? '<button class="pq" onclick="estornar(\'' + esc(m['Protocolo']) + '\')">Estornar</button>' : '') + '</div>'; }]],
+      D.movimentacoes.slice().reverse().filter(function (m) { var f = (window.FM || '').toLowerCase(); return !f || JSON.stringify(m).toLowerCase().indexOf(f) >= 0; }).slice(0, 200), 'Nenhum movimento.');
+  if (EST_ABA === 'seriais') h += '<div class="lin" style="margin-bottom:8px"><input id="fs" placeholder="Buscar serial / MAC…" style="max-width:300px"><button class="pq" onclick="histSerial($(\'#fs\').value)">Ver histórico</button></div>' +
+    tabela([['Serial / MAC', function (s) { return '<a href="javascript:void 0" onclick="histSerial(\'' + esc(s['Serial / MAC']) + '\')"><b>' + esc(s['Serial / MAC']) + '</b></a>'; }], ['Produto', function (s) { return esc(s['Produto']); }], ['Onde está', function (s) { return chipStatus({ 'Almoxarifado': 'OK', 'Com técnico': 'Aberta', 'Instalado': 'Ativo', 'Defeito': 'Média', 'Perdido': 'Crítica' }[s['Situação']] || 'nt').replace(/>[^<]+</, '>' + esc(s['Situação']) + '<') + ' ' + esc(s['Técnico'] || s['Cliente']) + (s['Nº OS'] ? ' (OS ' + esc(s['Nº OS']) + ')' : ''); }], ['Atualizado', function (s) { return esc(s['Atualizado em']) + '<div class="sub">' + esc(s['Último protocolo']) + '</div>'; }]], D.seriais.slice().reverse(), 'Nenhum serial cadastrado.');
+  if (EST_ABA === 'equipe') h += tabela([['Técnico', function (t) { return '<b>' + esc(t['Nome']) + '</b><div class="sub">' + esc(t['WhatsApp']) + '</div>'; }], ['Ativo', function (t) { return chipStatus(t['Ativo'] === 'Não' ? 'Cancelado' : 'Ativo'); }], ['Limite em mãos', function (t) { return num(t['Limite em mãos (R$)']) ? brl(t['Limite em mãos (R$)']) : 'sem limite'; }], ['Com ele agora', function (t) { return brl((mt[t['Nome']] || { valor: 0 }).valor); }],
+      ['', function (t) { return '<div class="lin"><button class="pq" onclick="formTecnico(' + t._linha + ')">Editar / trocar PIN</button>' + (t['WhatsApp'] ? '<a class="chip" target="_blank" href="' + wa(t['WhatsApp'], 'Olá ' + t['Nome'] + '! Este é o seu aplicativo de estoque do ' + D.nome + '. Salve na tela inicial do celular: ' + (D.appTecnico || '') + '  Entre com seu nome e o seu PIN.') + '">Enviar app</a>' : '') + '</div>'; }]], D.tecnicos, 'Nenhum técnico cadastrado.') + '<div style="margin-top:10px"><button class="pq pri" onclick="formTecnico()">+ Técnico</button></div>';
+  if (EST_ABA === 'confs') h += tabela([['Quando', function (c) { return esc(c['Data']); }], ['Técnico', function (c) { return esc(c['Técnico']); }], ['Produto', function (c) { return esc(c['Produto']); }], ['Sistema / contado', function (c) { return esc(c['Sistema diz']) + ' / ' + esc(c['Contado']); }], ['Resultado', function (c) { return chipStatus(c['Resultado'] === 'OK' ? 'OK' : 'Crítica').replace(/>[^<]+</, '>' + esc(c['Resultado']) + '<') + '<div class="sub">' + esc(c['Seriais faltando']) + ' ' + esc(c['Protocolos']) + '</div>'; }]], (D.conferencias || []).slice().reverse(), 'Nenhuma conferência ainda.');
+  if (EST_ABA === 'relat') h += '<div class="lin" style="margin-bottom:8px"><input id="rm" value="' + esc(window.RM || mesAtual()) + '" style="max-width:120px"><button class="pq pri" onclick="window.RM=$(\'#rm\').value;relatorio()">Gerar</button></div><div id="rr" class="vazio">Escolha o mês e clique em Gerar.</div>';
+  $('#main').innerHTML = h + '</div>';
+  if (EST_ABA === 'relat') relatorio();
+  var fm = $('#fm'); if (fm) fm.oninput = function () { window.FM = fm.value; clearTimeout(fm._t); fm._t = setTimeout(function () { PAGINAS.estoque(); var n = $('#fm'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
 };
-function formMov(tipo) {
-  formulario(tipo + ' de material', [campo('Código do produto', 'Produto', '', null, D.estoque.map(function (e) { return e['Código']; })), campo('Quantidade', 'Quantidade', '1', 'number'), campo('Tipo', 'Tipo', tipo, null, ['Entrada', 'Saída', 'Devolução', 'Ajuste']),
-    campo(tipo === 'Entrada' ? 'Fornecedor / nota fiscal' : 'Cliente', tipo === 'Entrada' ? 'Fornecedor / nota fiscal' : 'Cliente (instalação)', ''), campo('Serial / MAC', 'Serial / MAC', ''), campo('Responsável', 'Responsável', ''), campo('Observação', 'Observação', '')],
-    function (o) { return apiT('movimentarEstoque', o).then(function () { return tipo + ' registrada.'; }); },
-    '<div class="sub" style="margin-top:8px">Produtos: ' + D.estoque.map(function (e) { return esc(e['Código']) + ' = ' + esc(e['Produto']); }).join(' · ') + '</div>');
+function relatorio() {
+  var mes = window.RM || mesAtual();
+  apiT('relatorioEstoque', mes).then(function (l) {
+    var el = $('#rr'); if (!el) return; el.className = '';
+    el.innerHTML = '<div class="sub" style="margin-bottom:8px">Valores pelo custo de cada material. Ordenado por quem teve mais perda.</div>' + tabela([['Técnico', function (r) { return '<b>' + esc(r.tecnico) + '</b>'; }], ['Retirou', function (r) { return brl(r.retirado); }], ['Instalou', function (r) { return brl(r.instalado) + '<div class="sub">' + r.os + ' OS</div>'; }],
+      ['Custo por instalação', function (r) { return r.os ? brl(r.custoPorOS) : '—'; }], ['Devolveu', function (r) { return brl(r.devolvido); }], ['Perdas', function (r) { return '<b style="color:' + (r.perdas ? '#f87171' : 'inherit') + '">' + brl(r.perdas) + '</b><div class="sub">' + r.perdaPct.toFixed(1) + '% do retirado</div>'; }]], l, 'Nenhum movimento de técnico em ' + esc(mes) + '.');
+  }).catch(function (e) { toast(e.message); });
+}
+/* Lê código de barras / QR de uma foto (Chrome no Android). */
+function lerCodigoFoto(cb) {
+  if (!('BarcodeDetector' in window)) { toast('Este celular não lê código pela câmera aqui. Digite o serial (no Android, use o Chrome).', 6000); return; }
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+  inp.onchange = function () {
+    var f = inp.files[0]; if (!f) return;
+    createImageBitmap(f).then(function (img) { return new BarcodeDetector().detect(img); }).then(function (r) {
+      var v = r.map(function (x) { return String(x.rawValue || '').trim(); }).filter(function (x) { return x; });
+      if (!v.length) { toast('Não achei código na foto. Tente mais perto e com luz.', 5000); return; }
+      cb(v); toast('Lido: ' + v.join(', '));
+    }).catch(function () { toast('Não consegui ler o código.'); });
+  };
+  inp.click();
+}
+function recibo(m) {
+  var t = D.tecnicos.filter(function (x) { return x['Nome'] === m['Técnico']; })[0];
+  if (!t || !t['WhatsApp']) return '';
+  var txt = '📦 Recibo ' + D.nome + '\nProtocolo: ' + m['Protocolo'] + '\nData: ' + m['Data'] + '\n' + m['Tipo'] + ': ' + m['Quantidade'] + ' x ' + m['Produto'] + (m['Serial / MAC'] ? '\nSerial: ' + m['Serial / MAC'] : '') + (m['Cliente'] ? '\nCliente: ' + m['Cliente'] : '') + '\nConfirmação: ' + m['Confirmação'];
+  return '<a class="chip" target="_blank" title="Enviar recibo ao técnico" href="' + wa(t['WhatsApp'], txt) + '">📲 recibo</a>';
+}
+function menuMov() {
+  abrirModal('<h3>Movimentar estoque</h3><div class="grid">' + Object.keys(NOMES_ACAO).map(function (a) { return '<button onclick="formMov(\'' + a + '\')">' + NOMES_ACAO[a] + '</button>'; }).join('') + '</div><div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
+}
+function formMov(a, pre) {
+  pre = pre || {};
+  var tecs = D.tecnicos.filter(function (t) { return t['Ativo'] !== 'Não'; }).map(function (t) { return t['Nome']; });
+  var precisaTec = ['retirada', 'devolucao', 'uso', 'perda'].indexOf(a) >= 0;
+  if (precisaTec && !tecs.length) { toast('Cadastre os técnicos primeiro (aba 👷 Técnicos).', 5000); EST_ABA = 'equipe'; ir('estoque'); return; }
+  var c = [campo('codigo', 'Produto', pre.codigo || '', null, D.estoque.map(function (e) { return e['Código']; }))];
+  if (precisaTec) c.push(campo('tecnico', 'Técnico', pre.tecnico || '', null, tecs));
+  if (a !== 'cadastrar_seriais') c.push(campo('quantidade', a === 'ajuste' ? 'Quantidade (+ soma, − tira)' : 'Quantidade', pre.quantidade || 1, 'number'));
+  if (a === 'entrada') c.push(campo('fornecedor', 'Fornecedor e nº da nota fiscal (obrigatório)', ''));
+  if (a === 'uso' || a === 'comodato') { c.push(campo('cliente', 'Cliente', '', null, D.clientes.map(function (x) { return x['Nome']; }))); }
+  if (a === 'uso' || a === 'retirada') c.push(campo('os', 'Nº da OS' + (a === 'uso' ? ' (obrigatório)' : ''), ''));
+  if (a === 'devolucao') c.push(campo('condicao', 'Estado do material', 'bom', null, ['bom', 'defeito']));
+  c.push(campo('responsavel', 'Quem está registrando', ''));
+  var extra = '<div id="sx"><label>Seriais / MAC (um por linha) — obrigatório para produto com 🏷️ serial</label><textarea data-k="seriais" rows="3" placeholder="Leia com o leitor de código de barras ou digite"></textarea><button type="button" class="pq" style="margin-top:6px" onclick="lerCodigoFoto(function(v){var t=document.querySelector(\'#mc [data-k=seriais]\');t.value=(t.value?t.value.trim()+\'\\n\':\'\')+v.join(\'\\n\');})">📷 Ler código pela câmera</button></div>' +
+    '<label>' + (['ajuste', 'perda'].indexOf(a) >= 0 ? 'Motivo (obrigatório, mínimo 10 letras)' : a === 'devolucao' ? 'Observação (se defeito, descreva)' : 'Observação') + '</label><textarea data-k="obs" rows="2"></textarea>' +
+    ((a === 'retirada' || a === 'devolucao') && D.cfgEstoque.exige_pin === 'sim' ? '<div class="card" style="margin-top:12px;border-color:var(--az)"><b>✍️ Assinatura do técnico</b><div class="sub">O técnico digita o PIN dele para confirmar.</div><input type="password" inputmode="numeric" data-k="pin" placeholder="PIN do técnico" style="margin-top:6px"></div>' : '') +
+    (a === 'uso' ? '<label>📷 Foto do aparelho instalado (com a etiqueta do serial)</label><input type="file" accept="image/*" capture="environment" id="ffoto">' : '') +
+    (pre.pedido ? '<input type="hidden" data-k="pedido" value="' + pre.pedido + '">' : '');
+  formulario(NOMES_ACAO[a], c, function (o) {
+    o.acao = a;
+    return lerFoto('#ffoto').then(function (f) { if (f) o.foto = f; return apiT('movimentarEstoque', o); });
+  }, extra);
+  var sel = document.querySelector('#mc [data-k="codigo"]');
+  function mostraSerial() { var p = prodPorCod(sel.value); $('#sx').style.display = seriado(p) || a === 'cadastrar_seriais' ? '' : 'none'; }
+  sel.onchange = mostraSerial; mostraSerial();
+}
+function lerFoto(sel) {
+  return new Promise(function (ok) {
+    var inp = typeof sel === 'string' ? document.querySelector(sel) : sel;
+    if (!inp || !inp.files || !inp.files[0]) return ok('');
+    var img = new Image(), r = new FileReader();
+    r.onload = function () { img.onload = function () { var m = 1280, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h)); var cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7)); }; img.onerror = function () { ok(''); }; img.src = r.result; };
+    r.readAsDataURL(inp.files[0]);
+  });
+}
+function lerLocal() {
+  return new Promise(function (ok) {
+    if (!navigator.geolocation) return ok('');
+    navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6)); }, function () { ok(''); }, { enableHighAccuracy: true, timeout: 12000 });
+  });
+}
+function estornar(p) { var m = prompt('Motivo do estorno de ' + p + ' (mínimo 10 letras). O dono será avisado.'); if (m !== null) acao(apiT('estornarMovimento', p, m)); }
+function histSerial(s) {
+  if (!s) return;
+  abrirModal('<h3>🏷️ ' + esc(s) + '</h3><div id="hs" class="vazio">Carregando…</div><div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
+  apiT('historicoSerial', s).then(function (r) {
+    $('#hs').className = '';
+    $('#hs').innerHTML = (r.info ? '<p>Agora: <b>' + esc(r.info['Situação']) + '</b> ' + esc(r.info['Técnico'] || r.info['Cliente']) + '</p>' : '<p>Serial não cadastrado.</p>') +
+      tabela([['Quando', function (m) { return esc(m['Protocolo']) + '<div class="sub">' + esc(m['Data']) + '</div>'; }], ['O que', function (m) { return esc(m['Tipo']) + ' ' + esc(m['Técnico']) + (m['Cliente'] ? ' → ' + esc(m['Cliente']) : ''); }], ['', function (m) { return m['Foto'] ? '<a target="_blank" href="' + esc(m['Foto']) + '">📷</a>' : ''; }]], r.movimentos);
+  }).catch(function (e) { $('#hs').textContent = e.message; });
+}
+function formTecnico(l) {
+  var t = l ? D.tecnicos.filter(function (x) { return x._linha === l; })[0] : { 'Ativo': 'Sim' };
+  formulario(l ? 'Editar técnico' : 'Novo técnico', [campo('Nome', 'Nome', t['Nome']), campo('WhatsApp', 'WhatsApp', t['WhatsApp']), campo('CPF', 'CPF', t['CPF']), campo('Ativo', 'Ativo', t['Ativo'] || 'Sim', null, ['Sim', 'Não']),
+    campo('Limite em mãos (R$)', 'Limite de material em mãos (R$, vazio = sem limite)', t['Limite em mãos (R$)']), campo('_pin', l ? 'Novo PIN (vazio = manter)' : 'PIN do técnico (4 a 6 números)', '', 'password'), campo('Observações', 'Observações', t['Observações'])],
+    function (o) { var p = o._pin; delete o._pin; return apiT('salvarTecnico', l || null, o, p); }, '<div class="sub" style="margin-top:8px">O PIN é a assinatura do técnico: ele usa para confirmar retiradas e devoluções e para entrar no app dele. O PIN fica guardado de forma secreta, nem você consegue ver.</div>');
+}
+function conferir(t) {
+  var it = (D.materialTecnicos[t] || { itens: {} }).itens;
+  var cods = Object.keys(it);
+  abrirModal('<h3>📋 Conferência — ' + esc(t) + '</h3><div class="sub">Conte o que o técnico tem em mãos agora. Para produto com serial, marque os seriais que você viu.</div>' +
+    cods.map(function (k) {
+      var p = prodPorCod(k);
+      if (seriado(p)) return '<div style="margin-top:10px"><b>' + esc(it[k].produto) + '</b> (sistema: ' + it[k].qtd + ')<br>' + D.materialTecnicos[t].seriais.filter(function (s) { var x = D.seriais.filter(function (y) { return String(y['Serial / MAC']) === s; })[0]; return x && String(x['Código do produto']) === k; }).map(function (s) { return '<label style="display:inline-block;margin-right:12px"><input type="checkbox" class="cs" value="' + esc(s) + '" style="width:auto"> ' + esc(s) + '</label>'; }).join('') + '</div>';
+      return '<label>' + esc(it[k].produto) + ' — sistema diz ' + it[k].qtd + ' ' + esc(it[k].unidade) + '. Contado:</label><input type="number" class="cq" data-c="' + esc(k) + '" value="">';
+    }).join('') + '<div id="cr" style="margin-top:12px"></div><div class="lin" style="margin-top:12px"><button class="pri" id="cb">Comparar</button><button onclick="fecharModal()">Cancelar</button></div>');
+  function dados() { var c = {}; document.querySelectorAll('.cq').forEach(function (e) { c[e.getAttribute('data-c')] = e.value === '' ? 0 : e.value; }); var s = []; document.querySelectorAll('.cs:checked').forEach(function (e) { s.push(e.value); }); return [c, s]; }
+  $('#cb').onclick = function () {
+    var d = dados();
+    apiT('conferirTecnico', t, d[0], d[1], false).then(function (r) {
+      var falta = r.itens.some(function (i) { return i.diferenca < 0; });
+      $('#cr').innerHTML = tabela([['Material', function (i) { return esc(i.produto); }], ['Sistema', function (i) { return i.sistema; }], ['Contado', function (i) { return i.contado; }], ['Resultado', function (i) { return i.diferenca === 0 ? '<span class="chip ok">OK</span>' : i.diferenca < 0 ? '<span class="chip er">faltam ' + (-i.diferenca) + '</span> ' + esc(i.faltando.join(', ')) : '<span class="chip al">sobram ' + i.diferenca + '</span>'; }]], r.itens) +
+        '<p>' + (falta ? '⚠️ Ao confirmar, a falta vira <b>perda assinada em nome de ' + esc(t) + '</b> e você é avisado.' : '✅ Tudo confere.') + '</p>';
+      $('#cb').textContent = 'Confirmar conferência'; $('#cb').onclick = function () { var d2 = dados(); acao(apiT('conferirTecnico', t, d2[0], d2[1], true).then(function () { fecharModal(); return 'Conferência registrada.'; })); };
+    }).catch(function (e) { toast(e.message); });
+  };
 }
 function formProduto(l) {
   var e = l ? D.estoque.filter(function (x) { return x._linha === l; })[0] : { 'Unidade': 'un' };
   formulario(l ? 'Editar produto' : 'Novo produto', [campo('Código', 'Código', e['Código']), campo('Produto', 'Nome do produto', e['Produto']), campo('Categoria', 'Categoria', e['Categoria'] || 'ONU', null, ['ONU', 'Roteador', 'Cabo / Fibra', 'Conectores', 'CTO / Splitter', 'Ferramentas', 'Outros']),
-    campo('Unidade', 'Unidade', e['Unidade'], null, ['un', 'm', 'cx', 'rolo', 'pç']), campo('Estoque mínimo', 'Estoque mínimo', e['Estoque mínimo'], 'number'), campo('Custo unitário (R$)', 'Custo unitário', e['Custo unitário (R$)'] ? num(e['Custo unitário (R$)']).toFixed(2).replace('.', ',') : '')],
+    campo('Unidade', 'Unidade', e['Unidade'], null, ['un', 'm', 'cx', 'rolo', 'pç']), campo('Estoque mínimo', 'Estoque mínimo', e['Estoque mínimo'], 'number'), campo('Custo unitário (R$)', 'Custo unitário', e['Custo unitário (R$)'] ? num(e['Custo unitário (R$)']).toFixed(2).replace('.', ',') : ''),
+    campo('Controle por serial', 'Controle por serial/MAC (um por unidade)', e['Controle por serial'] || (seriado(e) ? 'Sim' : 'Não'), null, ['Sim', 'Não'])],
     function (o) { o['Custo unitário (R$)'] = num(o['Custo unitário (R$)']); o['Estoque mínimo'] = num(o['Estoque mínimo']); return apiT('salvarLinha', 'Estoque', l || null, o); });
+}
+
+/* ================= App do técnico (celular) ================= */
+var TT = '', TM = null;
+function appTecnico() {
+  try { TT = localStorage.getItem('ttk') || ''; } catch (e) {}
+  if (TT) return carregarTec();
+  $('#app').style.display = 'none'; $('#login').style.display = 'block';
+  $('#login').innerHTML = '<div class="card"><h2 style="margin-top:0">🧑‍🔧 App do técnico</h2><div class="sub">Entre com seu nome e seu PIN.</div><label>Seu nome</label><input id="tn" autocomplete="username"><label>PIN</label><input id="tp" type="password" inputmode="numeric">' +
+    '<div style="margin-top:14px"><button class="pri" id="tb">Entrar</button></div><div id="te" style="color:#f87171;margin-top:10px"></div><div class="sub" style="margin-top:16px">Dica: no celular, toque em ⋮ (ou Compartilhar) → "Adicionar à tela inicial" para virar um aplicativo.</div>' +
+    (MODO === 'escritorio' ? '<div style="margin-top:12px"><a href="javascript:void 0" onclick="MODO_ATUAL=\'escritorio\';telaLogin()">← Voltar ao sistema do escritório</a></div>' : '') + '</div>';
+  $('#tb').onclick = function () { $('#te').textContent = ''; api('entrarTecnico', $('#tn').value, $('#tp').value).then(function (r) { TT = r.token; try { localStorage.setItem('ttk', TT); localStorage.setItem('tnome', r.nome); } catch (e) {} carregarTec(); }).catch(function (e) { $('#te').textContent = e.message; }); };
+}
+function sairTec() { TT = ''; try { localStorage.removeItem('ttk'); } catch (e) {} appTecnico(); }
+function carregarTec() {
+  $('#login').style.display = 'block'; $('#app').style.display = 'none';
+  $('#login').style.maxWidth = '560px'; $('#login').style.margin = '12px auto';
+  $('#login').innerHTML = '<div class="vazio">Carregando…</div>';
+  api('meuMaterial', TT).then(function (m) { TM = m; telaTec(); }).catch(function (e) { if (/SESSAO/.test(e.message)) sairTec(); else $('#login').innerHTML = '<div class="card">' + esc(e.message) + '<br><button onclick="carregarTec()">Tentar de novo</button></div>'; });
+}
+function telaTec() {
+  var m = TM, cods = Object.keys(m.itens);
+  $('#login').innerHTML = '<div class="topo"><div><h2>🧑‍🔧 ' + esc(m.nome) + '</h2><div class="sub">Material com você: ' + brl(m.valor) + '</div></div><div class="lin"><button class="pq" onclick="carregarTec()">🔄</button><button class="pq" onclick="sairTec()">Sair</button></div></div>' +
+    '<div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button class="pri" style="padding:14px" onclick="tecUso()">🏠 Instalei no cliente</button><button style="padding:14px" onclick="tecPedir()">📥 Pedir material</button><button style="padding:14px" onclick="tecPerda()">🚫 Perda / defeito</button><button style="padding:14px" onclick="tecHist()">📜 Meus movimentos</button></div>' +
+    '<div class="card"><h3>📦 Meu material</h3>' + (cods.length ? cods.map(function (k) { var it = m.itens[k]; var ss = m.seriais.filter(function (s) { return s.codigo === k; }).map(function (s) { return s.serial; }); return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + it.qtd + ' ' + esc(it.unidade) + '</b> ' + esc(it.produto) + ' <span class="chip ' + (it.dias >= 7 ? 'al' : 'ok') + '">' + it.dias + ' dias</span>' + (ss.length ? '<div class="sub">🏷️ ' + esc(ss.join(', ')) + '</div>' : '') + '</div>'; }).join('') : '<div class="vazio">Nenhum material com você.</div>') + '</div>' +
+    '<div class="card" style="margin-top:12px"><h3>🛠️ Minhas OS abertas</h3>' + (m.os.length ? m.os.map(function (o) { return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>OS ' + esc(o.numero) + '</b> — ' + esc(o.cliente) + ' <span class="sub">' + esc(o.bairro) + '</span><div class="sub">' + esc(o.tipo) + ': ' + esc(o.descricao) + '</div><button class="pq" onclick="tecUso(\'' + esc(o.numero) + '\',\'' + esc(o.cliente) + '\')">Lançar material desta OS</button></div>'; }).join('') : '<div class="vazio">Nenhuma OS aberta para você.</div>') + '</div>' +
+    '<div class="card" style="margin-top:12px"><h3>📥 Meus pedidos</h3>' + (m.pedidos.length ? m.pedidos.map(function (p) { return '<div style="padding:6px 0;border-bottom:1px solid var(--bd)">' + esc(p['Quantidade']) + ' x ' + esc(p['Produto']) + ' — <b>' + esc(p['Situação']) + '</b> <span class="sub">' + esc(p['Data']) + ' ' + esc(p['Resposta']) + '</span></div>'; }).join('') : '<div class="vazio">Nenhum pedido.</div>') + '</div>';
+}
+function tecForm(titulo, corpo, enviar) {
+  abrirModal('<h3>' + titulo + '</h3>' + corpo + '<div id="tr" style="margin-top:10px"></div><div class="lin" style="margin-top:14px"><button class="pri" id="tbs" style="padding:12px 18px">Enviar</button><button onclick="fecharModal()">Cancelar</button></div>');
+  $('#tbs').onclick = function () { $('#tbs').disabled = true; $('#tbs').textContent = 'Enviando…'; enviar().then(function (r) { fecharModal(); toast(r, 5000); carregarTec(); }).catch(function (e) { $('#tr').innerHTML = '<span style="color:#f87171">' + esc(e.message) + '</span>'; $('#tbs').disabled = false; $('#tbs').textContent = 'Enviar'; }); };
+}
+function opcoesMeuMaterial() { return Object.keys(TM.itens).map(function (k) { return '<option value="' + esc(k) + '">' + esc(TM.itens[k].produto) + ' (' + TM.itens[k].qtd + ')</option>'; }).join(''); }
+function seriaisDe(k) { return TM.seriais.filter(function (s) { return s.codigo === k; }); }
+function blocoSeriais() { return '<div id="tsx"></div>'; }
+function marcarLido(v) { var achou = 0; document.querySelectorAll('.tss').forEach(function (e) { if (v.map(function (x) { return x.toUpperCase(); }).indexOf(e.value.toUpperCase()) >= 0) { e.checked = true; achou++; } }); if (!achou) toast('Esse serial não está com você: ' + v.join(', '), 6000); }
+function atualizaSeriais() { var k = $('#tc').value, ss = seriaisDe(k); $('#tsx').innerHTML = ss.length ? '<label>Qual serial? (marque ou <a href="javascript:void 0" onclick="lerCodigoFoto(marcarLido)">📷 leia a etiqueta</a>)</label>' + ss.map(function (s) { return '<label style="display:block;color:var(--tx)"><input type="checkbox" class="tss" value="' + esc(s.serial) + '" style="width:auto"> ' + esc(s.serial) + '</label>'; }).join('') : ''; var q = $('#tq'); if (q) q.parentNode.style.display = ss.length ? 'none' : ''; }
+function seriaisMarcados() { var s = []; document.querySelectorAll('.tss:checked').forEach(function (e) { s.push(e.value); }); return s; }
+function tecUso(os, cliente) {
+  if (!Object.keys(TM.itens).length) { toast('Você não tem material para lançar.'); return; }
+  tecForm('🏠 Instalei no cliente', '<label>Nº da OS</label><input id="to" value="' + esc(os || '') + '" inputmode="numeric"><label>Cliente</label><input id="tcl" list="lcl" value="' + esc(cliente || '') + '"><datalist id="lcl">' + TM.clientes.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
+    '<label>Material</label><select id="tc">' + opcoesMeuMaterial() + '</select><div><label>Quantidade</label><input id="tq" type="number" value="1"></div>' + blocoSeriais() +
+    '<label>📷 Foto do aparelho instalado (mostrando a etiqueta)' + (TM.exigeFoto ? ' — obrigatória para aparelho com serial' : '') + '</label><input type="file" accept="image/*" capture="environment" id="tf"><div class="sub" style="margin-top:6px">📍 A localização do celular é registrada junto.</div>',
+    function () {
+      var ss = seriaisMarcados();
+      return Promise.all([lerFoto('#tf'), lerLocal()]).then(function (r) {
+        return api('registrarUsoTecnico', TT, { codigo: $('#tc').value, quantidade: ss.length || $('#tq').value, seriais: ss.join('\n'), cliente: $('#tcl').value, os: $('#to').value, foto: r[0], local: r[1] });
+      });
+    });
+  $('#tc').onchange = atualizaSeriais; atualizaSeriais();
+}
+function tecPerda() {
+  if (!Object.keys(TM.itens).length) { toast('Você não tem material.'); return; }
+  tecForm('🚫 Perda ou defeito', '<label>Material</label><select id="tc">' + opcoesMeuMaterial() + '</select><div><label>Quantidade</label><input id="tq" type="number" value="1"></div>' + blocoSeriais() +
+    '<label>O que aconteceu? (obrigatório)</label><textarea id="tx" rows="3"></textarea><label>📷 Foto (obrigatória)</label><input type="file" accept="image/*" capture="environment" id="tf"><div class="sub">O dono é avisado na hora.</div>',
+    function () { var ss = seriaisMarcados(); return lerFoto('#tf').then(function (f) { return api('registrarUsoTecnico', TT, { acao: 'perda', codigo: $('#tc').value, quantidade: ss.length || $('#tq').value, seriais: ss.join('\n'), obs: $('#tx').value, foto: f }); }); });
+  $('#tc').onchange = atualizaSeriais; atualizaSeriais();
+}
+function tecPedir() {
+  tecForm('📥 Pedir material', '<label>Material</label><select id="tc">' + TM.produtos.map(function (p) { return '<option value="' + esc(p.codigo) + '">' + esc(p.produto) + '</option>'; }).join('') + '</select><label>Quantidade</label><input id="tq" type="number" value="1"><label>Para qual OS / cliente?</label><input id="tx">',
+    function () { return api('pedirMaterial', TT, $('#tc').value, $('#tq').value, $('#tx').value); });
+}
+function tecHist() {
+  abrirModal('<h3>📜 Meus últimos movimentos</h3>' + tabela([['Protocolo', function (m) { return esc(m.protocolo) + '<div class="sub">' + esc(m.data) + '</div>'; }], ['O que', function (m) { return esc(m.tipo) + ': ' + esc(m.qtd) + ' ' + esc(m.produto) + (m.cliente ? ' → ' + esc(m.cliente) : '') + '<div class="sub">' + esc(m.serial) + '</div>'; }]], TM.ultimos, 'Nada ainda.') + '<div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
 }
 
 /* ---------- Comunicação ---------- */
@@ -447,8 +659,12 @@ PAGINAS.config = function () {
       sn('bloqueio_automatico', 'Bloquear sozinho quem passar da tolerância') + sn('bloqueio_na_rb', 'Bloquear/liberar também na RB (PPPoE)') +
       campo('anthropic_key', 'Chave da IA (Anthropic) — opcional', c.anthropic_key) + campo('pix_chave', 'Chave PIX (o atendente envia ao cliente)', c.pix_chave) +
       campo('whatsapp_url', 'WhatsApp: URL de envio do gateway', c.whatsapp_url) + campo('whatsapp_token', 'WhatsApp: token do gateway', c.whatsapp_token) + campo('whatsapp_dono', 'Seu WhatsApp (para avisos)', c.whatsapp_dono) +
+      '<div style="grid-column:1/-1"><h3 style="margin:16px 0 0">📦 Regras do estoque</h3></div>' +
+      sn('estoque_exige_pin', 'Retirada e devolução só com PIN do técnico') + sn('estoque_exige_foto', 'Foto obrigatória ao instalar aparelho com serial') + sn('estoque_exige_gps', 'Localização obrigatória ao instalar') +
+      campo('estoque_dias_alerta', 'Avisar material parado com o técnico após (dias)', c.estoque_dias_alerta, 'number') + campo('estoque_dias_bloqueio', 'Bloquear novas retiradas após (dias parado)', c.estoque_dias_bloqueio, 'number') +
       '</div><div class="lin" style="margin-top:14px"><button class="pri" id="bsc">Salvar</button><button onclick="acao(apiT(\'testarAviso\'))">🔔 Testar aviso</button></div></div>' +
       '<div class="card"><h3>▶️ Vigia 24 horas</h3><p>' + (c.automacao_ligada ? '🟢 Ligado: lê as RBs a cada 5 minutos e manda o resumo do dia às 7h.' : '🟡 Desligado.') + '</p><button onclick="ligarVigia()">' + (c.automacao_ligada ? 'Religar' : 'Ligar agora') + '</button>' +
+      '<h3 style="margin-top:20px">🧑‍🔧 App do técnico</h3><div class="sub">Mande este link para cada técnico salvar na tela inicial do celular. Ele entra com o nome e o PIN dele.</div><input readonly value="' + esc(c.app_tecnico) + '" onclick="this.select()">' +
       '<h3 style="margin-top:20px">💬 Webhook do WhatsApp</h3><div class="sub">No seu gateway (Evolution API, Z-API…), aponte as mensagens recebidas para:</div><input readonly value="' + esc(c.webhook) + '" onclick="this.select()">' +
       '<h3 style="margin-top:20px">🔑 Trocar senha do sistema</h3><label>Senha atual</label><input type="password" id="sa"><label>Nova senha</label><input type="password" id="sn1"><div style="margin-top:10px"><button onclick="acao(apiT(\'trocarSenha\',$(\'#sa\').value,$(\'#sn1\').value),\'Senha trocada\')">Trocar senha</button></div></div></div>';
     $('#bsc').onclick = function () { var o = {}; document.querySelectorAll('#cf [data-k]').forEach(function (e) { o[e.getAttribute('data-k')] = e.value; }); acao(apiT('salvarConfig', o), 'Configurações salvas'); };
@@ -457,7 +673,7 @@ PAGINAS.config = function () {
 
 /* ---------- Início ---------- */
 try { TK = sessionStorage.getItem('ptk') || ''; } catch (e) {}
-if (TK) iniciar(); else telaLogin();
+if (MODO === 'tecnico') appTecnico(); else if (TK) iniciar(); else telaLogin();
 </script>
 </body>
 </html>

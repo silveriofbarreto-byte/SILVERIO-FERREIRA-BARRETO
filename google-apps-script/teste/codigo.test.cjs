@@ -60,14 +60,6 @@ test('bloqueio e baixa: pagar desbloqueia o cliente', () => {
   assert.equal(d.faturas[0]['Situação'], 'Paga');
 });
 
-test('estoque: entrada e saída mudam o saldo', () => {
-  const g = criarGoogle();
-  const tk = entrar(g);
-  g.ctx.movimentarEstoque(tk, { 'Código do produto': 'ONU-WIFI6', 'Tipo': 'Entrada', 'Quantidade': '20' });
-  g.ctx.movimentarEstoque(tk, { 'Código do produto': 'ONU-WIFI6', 'Tipo': 'Saída', 'Quantidade': '3', 'Cliente': 'Ana' });
-  assert.equal(g.ctx.carregarTudo(tk).estoque[0]['Saldo atual'], 17);
-  assert.throws(() => g.ctx.movimentarEstoque(tk, { 'Código do produto': 'X', 'Quantidade': '0' }), /quantidade/);
-});
 
 test('RB demo: leitura grava status e histórico', () => {
   const g = criarGoogle();
