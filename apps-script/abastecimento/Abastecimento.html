@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --azul:#1f3864; --azul2:#2e5597; --cinza:#f2f4f8; --borda:#cfd6e4; --ok:#1e7d3a; --erro:#b3261e; --aviso:#8a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--cinza); color:#1b1f27; }
+  header { background:var(--azul); color:#fff; padding:14px 16px; font-weight:600; font-size:17px; }
+  main { padding:14px; max-width:560px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--borda); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--azul); text-transform:uppercase; letter-spacing:.04em; }
+  label { display:block; font-size:13px; color:#4a5263; margin:10px 0 4px; }
+  input, select, textarea { width:100%; font-size:16px; padding:10px; border:1px solid var(--borda); border-radius:8px; background:#fff; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--azul2); border-color:var(--azul2); }
+  .linha { display:flex; gap:10px; } .linha > div { flex:1; }
+  button { width:100%; font-size:16px; font-weight:600; padding:14px; border:0; border-radius:10px; cursor:pointer; }
+  .primario { background:var(--azul); color:#fff; }
+  .secundario { background:#fff; color:var(--azul); border:2px solid var(--azul); }
+  button:disabled { opacity:.55; cursor:default; }
+  #preview { display:none; width:100%; max-height:260px; object-fit:contain; border-radius:8px; margin-top:10px; background:#eee; }
+  .msg { padding:10px 12px; border-radius:8px; font-size:14px; margin-bottom:12px; display:none; }
+  .msg.ok { background:#e4f3e8; color:var(--ok); } .msg.erro { background:#fbe7e6; color:var(--erro); }
+  .msg.aviso { background:#fff4dc; color:var(--aviso); } .msg.info { background:#e7edf8; color:var(--azul); }
+  .total { font-size:22px; font-weight:700; color:var(--azul); text-align:right; margin-top:10px; }
+  .dica { font-size:12px; color:#6b7385; margin-top:4px; }
+  details { font-size:12px; color:#6b7385; margin-top:10px; } details pre { white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>⛽ Abastecimento de veículo</header>
+<main>
+  <div id="msg" class="msg"></div>
+
+  <div class="card">
+    <h2>1. Veículo</h2>
+    <select id="placa"><option value="">Carregando veículos…</option></select>
+    <div class="dica" id="ultimoKm"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Foto da nota fiscal</h2>
+    <input id="arquivo" type="file" accept="image/*" capture="environment" style="display:none">
+    <button class="secundario" id="btnFoto" type="button">📷 Fotografar nota / cupom</button>
+    <img id="preview" alt="Foto da nota">
+    <div class="dica">Enquadre a nota inteira, bem iluminada e sem dobras. Os campos abaixo são preenchidos automaticamente — confira antes de salvar.</div>
+  </div>
+
+  <div class="card">
+    <h2>3. Conferir dados</h2>
+    <div class="linha">
+      <div><label for="data">Data</label><input id="data" type="date"></div>
+      <div><label for="combustivel">Combustível</label>
+        <select id="combustivel">
+          <option value="">—</option><option>Gasolina</option><option>Etanol</option>
+          <option>Diesel</option><option>Diesel S10</option><option>GNV</option>
+        </select></div>
+    </div>
+    <div class="linha">
+      <div><label for="litros">Litros</label><input id="litros" inputmode="decimal" placeholder="0,000"></div>
+      <div><label for="preco">Preço por litro (R$)</label><input id="preco" inputmode="decimal" placeholder="0,000"></div>
+    </div>
+    <div class="total" id="total">R$ 0,00</div>
+    <label for="km">Km no painel</label>
+    <input id="km" inputmode="numeric" placeholder="Ex.: 182340">
+    <div class="linha">
+      <div><label for="posto">Posto</label><input id="posto"></div>
+      <div><label for="nota">Nº da nota</label><input id="nota" inputmode="numeric"></div>
+    </div>
+    <label for="motorista">Motorista</label>
+    <input id="motorista" autocomplete="name">
+    <label for="obs">Observação</label>
+    <textarea id="obs" rows="2"></textarea>
+    <details id="detTexto" style="display:none"><summary>Texto lido da nota</summary><pre id="textoLido"></pre></details>
+  </div>
+
+  <button class="primario" id="btnSalvar" type="button">Salvar abastecimento</button>
+  <p></p>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let veiculos = [];
+  let fotoUrl = '';
+
+  function msg(texto, tipo) {
+    const el = $('msg');
+    if (!texto) { el.style.display = 'none'; return; }
+    el.className = 'msg ' + (tipo || 'info');
+    el.innerHTML = texto;
+    el.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  const num = s => { s = String(s || '').trim(); if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isNaN(n) ? null : n; };
+  const br = (n, casas) => n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+
+  function atualizarTotal() {
+    const l = num($('litros').value), p = num($('preco').value);
+    $('total').textContent = 'R$ ' + br(l && p ? l * p : 0, 2);
+  }
+  ['litros', 'preco'].forEach(id => $(id).addEventListener('input', atualizarTotal));
+
+  // Data de hoje e motorista lembrado no aparelho
+  $('data').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $('motorista').value = localStorage.getItem('ab_motorista') || '';
+
+  // Veículos
+  google.script.run
+    .withSuccessHandler(lista => {
+      veiculos = lista || [];
+      const sel = $('placa');
+      sel.innerHTML = '<option value="">Escolha o veículo…</option>' +
+        veiculos.map(v => `<option value="${v.placa}">${v.placa}${v.veiculo ? ' — ' + v.veiculo : ''}</option>`).join('');
+      if (!veiculos.length) msg('Nenhum veículo cadastrado. Cadastre na aba <b>Veiculos</b> da planilha.', 'aviso');
+      const ultima = localStorage.getItem('ab_placa');
+      if (ultima && veiculos.some(v => v.placa === ultima)) { sel.value = ultima; escolherVeiculo(); }
+    })
+    .withFailureHandler(e => msg('Erro ao carregar veículos: ' + e.message, 'erro'))
+    .abListarVeiculos();
+
+  function escolherVeiculo() {
+    const v = veiculos.find(x => x.placa === $('placa').value);
+    $('ultimoKm').textContent = v && v.ultimoKm != null ? 'Último km registrado: ' + br(v.ultimoKm, 0) : '';
+    if (v && v.combustivel && !$('combustivel').value) $('combustivel').value = v.combustivel;
+  }
+  $('placa').addEventListener('change', escolherVeiculo);
+
+  // Foto → reduz no celular → envia → OCR
+  $('btnFoto').addEventListener('click', () => $('arquivo').click());
+  $('arquivo').addEventListener('change', async ev => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    $('btnFoto').disabled = true;
+    $('btnFoto').textContent = '⏳ Lendo a nota…';
+    msg('Enviando a foto e lendo a nota. Isso leva alguns segundos…', 'info');
+    try {
+      const dataUrl = await reduzirImagem(file, 1800, 0.85);
+      $('preview').src = dataUrl; $('preview').style.display = 'block';
+      const base64 = dataUrl.split(',')[1];
+      google.script.run
+        .withSuccessHandler(preencher)
+        .withFailureHandler(e => { msg('Não consegui ler a nota: ' + e.message + '. Preencha os campos à mão.', 'erro'); fimFoto(); })
+        .abLerNota(base64, 'image/jpeg', $('placa').value);
+    } catch (e) { msg('Erro ao processar a foto: ' + e.message, 'erro'); fimFoto(); }
+  });
+  function fimFoto() { $('btnFoto').disabled = false; $('btnFoto').textContent = '📷 Tirar outra foto'; $('arquivo').value = ''; }
+
+  function reduzirImagem(file, max, qualidade) {
+    return new Promise((ok, falha) => {
+      const img = new Image();
+      img.onload = () => {
+        const esc = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        ok(c.toDataURL('image/jpeg', qualidade));
+      };
+      img.onerror = () => falha(new Error('imagem inválida'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  function preencher(d) {
+    fimFoto();
+    fotoUrl = d.fotoUrl || '';
+    const set = (id, v) => { if (v != null && v !== '') $(id).value = v; };
+    set('data', d.data); set('combustivel', d.combustivel); set('posto', d.posto); set('nota', d.nota);
+    if (d.litros != null) $('litros').value = br(d.litros, 3);
+    if (d.preco != null) $('preco').value = br(d.preco, 3);
+    if (d.km != null) $('km').value = d.km;
+    atualizarTotal();
+    if (d.textoLido) { $('textoLido').textContent = d.textoLido; $('detTexto').style.display = 'block'; }
+    const lidos = ['litros', 'preco', 'total'].filter(k => d[k] != null).length;
+    const avisos = (d.avisos || []).map(a => '⚠️ ' + a).join('<br>');
+    if (lidos === 3 && !avisos) msg('✅ Nota lida. Confira os valores, informe o <b>km do painel</b> e salve.', 'ok');
+    else msg((avisos ? avisos + '<br>' : '') + 'Li só parte da nota — complete os campos que ficaram vazios.', 'aviso');
+    if (!$('km').value) $('km').focus();
+  }
+
+  // Salvar
+  $('btnSalvar').addEventListener('click', () => salvar(false));
+  function salvar(confirmarKmMenor) {
+    const d = {
+      placa: $('placa').value, data: $('data').value, motorista: $('motorista').value.trim(),
+      combustivel: $('combustivel').value, litros: $('litros').value, preco: $('preco').value,
+      km: $('km').value, posto: $('posto').value.trim(), nota: $('nota').value.trim(),
+      obs: $('obs').value.trim(), fotoUrl: fotoUrl, confirmarKmMenor: confirmarKmMenor,
+    };
+    if (!fotoUrl && !confirm('Salvar sem foto da nota?')) return;
+    $('btnSalvar').disabled = true; $('btnSalvar').textContent = 'Salvando…';
+    google.script.run
+      .withSuccessHandler(r => {
+        reativar();
+        localStorage.setItem('ab_motorista', d.motorista);
+        localStorage.setItem('ab_placa', d.placa);
+        msg(`✅ Abastecimento salvo (${r.id}). Total R$ ${br(r.total, 2)}` +
+            (r.kmRodados != null ? ` · ${br(r.kmRodados, 0)} km desde o último.` : '.'), 'ok');
+        limpar();
+      })
+      .withFailureHandler(e => {
+        reativar();
+        const m = String(e.message || e);
+        if (m.indexOf('KM_MENOR:') >= 0) {
+          const ult = m.split('KM_MENOR:')[1];
+          if (confirm('O km informado é MENOR que o último registrado (' + ult + '). Salvar assim mesmo?')) return salvar(true);
+          msg('Confira o km do painel.', 'aviso');
+        } else msg(m, 'erro');
+      })
+      .abSalvar(d);
+  }
+  function reativar() { $('btnSalvar').disabled = false; $('btnSalvar').textContent = 'Salvar abastecimento'; }
+
+  function limpar() {
+    ['litros', 'preco', 'km', 'posto', 'nota', 'obs'].forEach(id => $(id).value = '');
+    $('combustivel').value = ''; escolherVeiculo();
+    $('preview').style.display = 'none'; $('detTexto').style.display = 'none';
+    fotoUrl = ''; atualizarTotal();
+    google.script.run.withSuccessHandler(l => { veiculos = l || veiculos; escolherVeiculo(); }).abListarVeiculos();
+  }
+</script>
+</body>
+</html>
