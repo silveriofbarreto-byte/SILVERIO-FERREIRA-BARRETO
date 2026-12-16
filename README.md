@@ -113,6 +113,14 @@ informe a URL e o token do gateway. Sem gateway, use **Testar atendimento** para
 Sem `ANTHROPIC_API_KEY` o atendente funciona por regras (menu e palavras-chave);
 com a chave ele conversa livremente usando a IA. A senha da API das RBs nunca volta para o navegador.
 
+## Versão Google (sem servidor)
+
+A pasta `google-apps-script/` tem o mesmo sistema rodando no Google Apps Script, gravando na planilha
+"Sistema do Provedor": painel, RBs (API REST do RouterOS 7, vigia a cada 5 min), incidentes, OS automática,
+atendente de WhatsApp, financeiro, estoque, comunicação e copiloto. Para instalar, cole
+`ProvedorIA-completo.gs` (gerado por `montar.sh`) em script.new e implante como App da Web — as instruções
+estão no começo do arquivo. Testes: `node --test google-apps-script/teste/`.
+
 ## Testes
 
 ```bash
