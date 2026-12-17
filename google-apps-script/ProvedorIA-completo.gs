@@ -34,6 +34,7 @@ var ABAS_NOVAS = {
   'Técnicos': ['Nome', 'WhatsApp', 'CPF', 'Ativo', 'Limite em mãos (R$)', 'Observações'],
   'Seriais': ['Serial / MAC', 'Código do produto', 'Produto', 'Situação', 'Técnico', 'Cliente', 'Nº OS', 'Atualizado em', 'Último protocolo'],
   'Pedidos de material': ['Data', 'Técnico', 'Código do produto', 'Produto', 'Quantidade', 'Para que (OS / cliente)', 'Situação', 'Resposta', 'Protocolos'],
+  'Compras': ['Nº', 'Data', 'Quem comprou', 'Loja / fornecedor', 'Nº nota / orçamento', 'Valor total (R$)', 'Para onde vai', 'Justificativa', 'Nº OS', 'Cliente', 'Itens', 'Foto da nota', 'Situação', 'Conferido por', 'Resposta', 'Protocolos', 'Despesa lançada'],
   'Conferências': ['Data', 'Técnico', 'Código do produto', 'Produto', 'Sistema diz', 'Contado', 'Diferença', 'Seriais faltando', 'Resultado', 'Protocolos']
 };
 
@@ -81,7 +82,7 @@ function doPost(e) {
 // Funções que a tela pode chamar (todas, menos as de login, exigem o token de acesso).
 var PUBLICAS = ['situacaoAcesso', 'criarSenha', 'entrar', 'sair', 'carregarTudo', 'salvarLinha', 'apagarLinha',
   'gerarFaturasDoMes', 'darBaixaFatura', 'concluirOS', 'movimentarEstoque', 'estornarMovimento', 'salvarTecnico',
-  'conferirTecnico', 'verificarIntegridade', 'historicoSerial', 'entrarTecnico', 'meuMaterial', 'registrarUsoTecnico', 'pedirMaterial', 'recusarPedido', 'relatorioEstoque', 'salvarRB', 'lerRBAgora',
+  'conferirTecnico', 'verificarIntegridade', 'historicoSerial', 'entrarTecnico', 'meuMaterial', 'registrarUsoTecnico', 'pedirMaterial', 'recusarPedido', 'registrarCompra', 'registrarCompraTecnico', 'conferirCompra', 'lerNotaComIA', 'relatorioEstoque', 'salvarRB', 'lerRBAgora',
   'pingPelaRB', 'resolverIncidente', 'perguntarCopiloto', 'escreverMensagem', 'salvarConfig', 'lerConfig',
   'ligarAutomacoes', 'testarAviso', 'simularAtendimento', 'bloquearCliente', 'trocarSenha', 'leiturasDaRB'];
 
@@ -345,6 +346,7 @@ function carregarTudo(token) {
   d.tecnicos = lerAba_('Técnicos');
   d.appTecnico = ScriptApp.getService().getUrl() + '?app=tecnico';
   d.pedidos = lerAba_('Pedidos de material').slice(-100);
+  d.compras = lerAba_('Compras').slice(-200);
   d.conferencias = lerAba_('Conferências').slice(-100);
   d.cfgEstoque = { dias_alerta: cfgEst_('estoque_dias_alerta', '7'), dias_bloqueio: cfgEst_('estoque_dias_bloqueio', '15'), exige_pin: cfgEst_('estoque_exige_pin', 'sim'), exige_foto: cfgEst_('estoque_exige_foto', 'sim'), exige_gps: cfgEst_('estoque_exige_gps', 'nao') };
   d.seriais = lerAba_('Seriais');
@@ -1120,6 +1122,8 @@ function alertasEstoque_(mt) {
     if (m['Tipo'] === 'Perda' && dataDe_(m['Data']).getTime() >= semana) a.push({ nivel: 'er', texto: 'Perda/defeito: ' + m['Quantidade'] + ' x ' + m['Produto'] + (m['Técnico'] ? ' com ' + m['Técnico'] : '') + ' — ' + m['Observação'] });
   });
   consumoAnormal_().forEach(function (c) { a.push({ nivel: 'al', texto: c }); });
+  var aConferir = lerAba_('Compras').filter(function (c) { return c['Situação'] === 'A conferir'; });
+  if (aConferir.length) a.push({ nivel: 'al', texto: aConferir.length + ' compra(s) feita(s) por técnico esperando conferência da nota: ' + aConferir.map(function (c) { return c['Nº'] + ' (' + String(c['Quem comprou']).replace(/^Técnico:\s*/, '') + ', R$ ' + num_(c['Valor total (R$)']).toFixed(2).replace('.', ',') + ')'; }).join(', ') });
   var integ = prop('integridade_ultima') ? JSON.parse(prop('integridade_ultima')) : null;
   if (integ && !integ.ok) a.unshift({ nivel: 'er', texto: 'ALERTA DE INTEGRIDADE: ' + integ.problema });
   return a;
@@ -1264,7 +1268,7 @@ function recusarPedido(token, linha, motivo) {
   return 'Pedido recusado.';
 }
 
-function movimentar_(mov, quem) {
+function movimentar_(mov, quem, interno) {
   var acao = mov.acao;
   var p = produto_(mov.codigo);
   var cod = String(p['Código']);
@@ -1335,17 +1339,17 @@ function movimentar_(mov, quem) {
   if (acao === 'retirada') {
     if (porTecnico) throw new Error('A retirada é feita no almoxarifado.');
     if (!tec) throw new Error('Informe o técnico.');
-    if (exigePin) conferirPin_(tec, mov.pin);
+    if (exigePin && !interno) conferirPin_(tec, mov.pin);
     if (saldoAlmox_(cod) < qtd) throw new Error('O almoxarifado só tem ' + saldoAlmox_(cod) + ' ' + p['Unidade'] + ' de ' + p['Produto'] + '.');
     var mt = materialComTecnicos_()[tec];
     var diasBloq = num_(cfgEst_('estoque_dias_bloqueio', '15'));
-    if (mt) Object.keys(mt.itens).forEach(function (c) { var it = mt.itens[c]; if (it.dias >= diasBloq) throw new Error(tec + ' está BLOQUEADO: tem ' + it.qtd + ' ' + it.produto + ' há ' + it.dias + ' dias sem dar baixa. Ele precisa lançar o uso ou devolver antes de retirar mais.'); });
+    if (mt && !interno) Object.keys(mt.itens).forEach(function (c) { var it = mt.itens[c]; if (it.dias >= diasBloq) throw new Error(tec + ' está BLOQUEADO: tem ' + it.qtd + ' ' + it.produto + ' há ' + it.dias + ' dias sem dar baixa. Ele precisa lançar o uso ou devolver antes de retirar mais.'); });
     var lim = num_(tecnico_(tec)['Limite em mãos (R$)']);
     var valorNovo = (mt ? mt.valor : 0) + qtd * num_(p['Custo unitário (R$)']);
-    if (lim && valorNovo > lim) throw new Error('Passa do limite de ' + tec + ': ficaria com R$ ' + valorNovo.toFixed(2) + ' em material (limite R$ ' + lim.toFixed(2) + ').');
+    if (lim && valorNovo > lim && !interno) throw new Error('Passa do limite de ' + tec + ': ficaria com R$ ' + valorNovo.toFixed(2) + ' em material (limite R$ ' + lim.toFixed(2) + ').');
     if (seriado) seriais.forEach(function (s) { var i = serialInfo_(s); if (!i) throw new Error('Serial ' + s + ' não está cadastrado. Dê entrada com o serial ou cadastre os seriais do estoque atual.'); if (i['Situação'] !== 'Almoxarifado') throw new Error('Serial ' + s + ' não está no almoxarifado (está: ' + i['Situação'] + (i['Técnico'] ? ' — ' + i['Técnico'] : '') + ').'); if (String(i['Código do produto']) !== cod) throw new Error('Serial ' + s + ' é de outro produto.'); });
     unidades.forEach(function (u) {
-      var pr = grava('Saída', { 'Técnico': tec, 'Nº OS': mov.os || '', 'Confirmação': exigePin ? 'PIN do técnico' : confirm }, u);
+      var pr = grava('Saída', { 'Técnico': tec, 'Nº OS': mov.os || '', 'Confirmação': interno ? String(interno) : exigePin ? 'PIN do técnico' : confirm }, u);
       if (seriado) atualizarSerial_(u.serial, { 'Situação': 'Com técnico', 'Técnico': tec, 'Cliente': '', 'Nº OS': textoSeguro_(mov.os || ''), 'Último protocolo': pr });
     });
     if (mov.pedido) gravarObjeto_('Pedidos de material', +mov.pedido, { 'Situação': 'Entregue', 'Protocolos': protocolos.join(', ') });
@@ -1556,7 +1560,9 @@ function meuMaterial(tk) {
   var pedidos = lerAba_('Pedidos de material').filter(function (x) { return x['Técnico'] === nome; }).slice(-15).reverse();
   var produtos = lerAba_('Estoque').map(function (e) { return { codigo: String(e['Código']), produto: e['Produto'], unidade: e['Unidade'], seriado: ehSeriado_(e) }; });
   var clientes = lerAba_('Clientes').filter(function (c) { return c['Status'] !== 'Cancelado'; }).map(function (c) { return c['Nome']; });
-  return { nome: nome, pedidos: pedidos, produtos: produtos, clientes: clientes, itens: mt.itens, valor: mt.valor, seriais: seriais, os: os, ultimos: feitos, exigeFoto: cfgEst_('estoque_exige_foto', 'sim') === 'sim', exigeGps: cfgEst_('estoque_exige_gps', 'nao') === 'sim' };
+  var compras = lerAba_('Compras').filter(function (x) { return x['Quem comprou'] === 'Técnico: ' + nome; }).slice(-15).reverse()
+    .map(function (x) { return { id: x['Nº'], data: x['Data'], loja: x['Loja / fornecedor'], valor: num_(x['Valor total (R$)']), situacao: x['Situação'], resposta: x['Resposta'] }; });
+  return { nome: nome, compras: compras, ia: !!cfg_('anthropic_key'), pedidos: pedidos, produtos: produtos, clientes: clientes, itens: mt.itens, valor: mt.valor, seriais: seriais, os: os, ultimos: feitos, exigeFoto: cfgEst_('estoque_exige_foto', 'sim') === 'sim', exigeGps: cfgEst_('estoque_exige_gps', 'nao') === 'sim' };
 }
 
 /* ---------- Relatório do mês por técnico ---------- */
@@ -1582,6 +1588,178 @@ function relatorioEstoque(token, mes) {
     var o = r[t], n = Object.keys(o.os).length;
     return { tecnico: t, retirado: o.retirado, instalado: o.instalado, devolvido: o.devolvido, perdas: o.perdas, os: n, custoPorOS: n ? o.instalado / n : 0, perdaPct: o.retirado ? o.perdas / o.retirado * 100 : 0 };
   }).sort(function (a, b) { return b.perdas - a.perdas; });
+}
+
+/* ---------- Compras na rua (com foto da nota e destino) ----------
+ * Quem vai à loja (o dono, o escritório ou um técnico) fotografa a nota / orçamento e diz para onde vai o material.
+ * - Escritório: a compra entra na hora (material vai para o almoxarifado; pode virar despesa paga).
+ * - Técnico (app): fica "A conferir". O escritório confere a foto e aprova: o material entra e já fica no nome
+ *   do técnico (porque está com ele). Ou recusa com motivo. O dono é avisado de toda compra de técnico.
+ */
+
+function proximaCompra_() {
+  var n = num_(prop('compra_seq')) + 1;
+  setProp_('compra_seq', n);
+  return 'CMP-' + ('000' + n).slice(-4);
+}
+
+/** Confere os dados da compra e devolve a versão limpa (não grava nada). */
+function validarCompra_(c) {
+  c = c || {};
+  var o = {
+    loja: String(c.loja || '').trim(),
+    nota: String(c.nota || '').trim(),
+    valor: num_(c.valor),
+    destino: String(c.destino || '').trim(),
+    justificativa: String(c.justificativa || '').trim(),
+    os: String(c.os || '').trim().replace(/^'/, ''),
+    cliente: String(c.cliente || '').trim(),
+    outros: String(c.outros || '').trim(),
+    itens: []
+  };
+  if (!c.foto) throw new Error('Tire a foto da nota ou do orçamento da loja. Sem a foto a compra não é aceita.');
+  if (!o.loja) throw new Error('Informe a loja / fornecedor.');
+  if (!(o.valor > 0)) throw new Error('Informe o valor total da nota.');
+  if (!o.destino) throw new Error('Diga para onde vai o material.');
+  if (o.justificativa.length < 10) throw new Error('Explique para que é o material (pelo menos 10 letras).');
+  if (o.os) {
+    var ordem = lerAba_('Ordens de serviço').filter(function (x) { return String(x['Nº']) === o.os; })[0];
+    if (!ordem) throw new Error('OS ' + o.os + ' não existe.');
+    if (!o.cliente && ordem['Cliente']) o.cliente = ordem['Cliente'];
+  }
+  if (o.cliente && !lerAba_('Clientes').some(function (x) { return String(x['Nome']).toLowerCase() === o.cliente.toLowerCase(); })) throw new Error('Cliente não encontrado: ' + o.cliente);
+  var todosSeriais = {};
+  (c.itens || []).forEach(function (it) {
+    if (!it || !String(it.codigo || '').trim()) return;
+    var p = produto_(it.codigo);
+    var q = num_(it.quantidade);
+    var ss = listaSeriais_(it.seriais);
+    if (!(q > 0)) throw new Error('Quantidade inválida para ' + p['Produto'] + '.');
+    if (ehSeriado_(p)) {
+      if (ss.length !== q) throw new Error(p['Produto'] + ' é controlado por serial: informe ' + q + ' serial(is).');
+      ss.forEach(function (s) { if (todosSeriais[s] || serialInfo_(s)) throw new Error('Serial já existe no sistema: ' + s); todosSeriais[s] = 1; });
+    }
+    o.itens.push({ codigo: String(p['Código']), produto: p['Produto'], quantidade: q, seriais: ss.join('\n') });
+  });
+  if (!o.itens.length && !o.outros) throw new Error('Diga o que foi comprado (itens do estoque ou "outros itens").');
+  return o;
+}
+
+function textoItens_(o) {
+  return o.itens.map(function (i) { return i.quantidade + ' x ' + i.produto + (i.seriais ? ' [' + i.seriais.replace(/\n/g, ', ') + ']' : ''); })
+    .concat(o.outros ? ['Outros: ' + o.outros] : []).join('; ');
+}
+
+/** Dá entrada dos itens no almoxarifado e, se for compra de técnico, já passa para o nome dele. */
+function efetivarCompra_(id, o, tecnico, quem, lancarDespesa) {
+  var prots = [];
+  var forn = o.loja + (o.nota ? ' / ' + o.nota : '') + ' (' + id + ')';
+  o.itens.forEach(function (i) {
+    var r = movimentar_({ acao: 'entrada', codigo: i.codigo, quantidade: i.quantidade, seriais: i.seriais, fornecedor: forn, obs: 'Compra ' + id + ' — ' + o.destino + ': ' + o.justificativa }, quem);
+    prots = prots.concat(String(r).match(/MOV-\d+/g) || []);
+    if (tecnico) {
+      r = movimentar_({ acao: 'retirada', codigo: i.codigo, quantidade: i.quantidade, seriais: i.seriais, tecnico: tecnico, os: o.os, obs: 'Material comprado pelo próprio técnico (' + id + ')' }, quem, 'Compra ' + id + ' conferida (técnico já está com o material)');
+      prots = prots.concat(String(r).match(/MOV-\d+/g) || []);
+    }
+  });
+  var despesa = '';
+  if (lancarDespesa) {
+    var hoje = agora_();
+    gravarObjeto_('Despesas', null, { 'Descrição': 'Compra ' + id + ' — ' + o.loja + (o.nota ? ' nº ' + o.nota : '') + ' — ' + o.destino, 'Categoria': 'Equipamentos', 'Valor (R$)': o.valor, 'Vencimento': hoje, 'Pago em': hoje });
+    despesa = 'Sim';
+  }
+  return { protocolos: prots.join(', '), despesa: despesa };
+}
+
+function gravarCompra_(o, quem, situacao, foto) {
+  var id = proximaCompra_();
+  gravarObjeto_('Compras', null, {
+    'Nº': id, 'Data': agora_(), 'Quem comprou': quem, 'Loja / fornecedor': o.loja, 'Nº nota / orçamento': textoSeguro_(o.nota),
+    'Valor total (R$)': o.valor, 'Para onde vai': o.destino, 'Justificativa': o.justificativa, 'Nº OS': textoSeguro_(o.os), 'Cliente': o.cliente,
+    'Itens': textoItens_(o), 'Foto da nota': foto, 'Situação': situacao
+  });
+  setProp_('compra_dados_' + id, JSON.stringify(o));
+  return id;
+}
+
+function linhaCompra_(id) {
+  var c = lerAba_('Compras').filter(function (x) { return String(x['Nº']) === String(id); })[0];
+  if (!c) throw new Error('Compra não encontrada: ' + id);
+  return c;
+}
+
+/** Escritório / dono que foi à loja. */
+function registrarCompra(token, c) {
+  exigir_(token);
+  c = c || {};
+  var o = validarCompra_(c);
+  var quem = String(c.quem || '').trim() || 'Escritório';
+  return comTrava_(function () {
+    var foto = salvarFoto_(c.foto, 'nota-' + Utilities.formatDate(agora_(), FUSO, 'yyyyMMdd-HHmmss'));
+    var id = gravarCompra_(o, quem, 'Lançada', foto);
+    var r = efetivarCompra_(id, o, '', 'Escritório (' + quem + ')', c.despesa !== false && c.despesa !== 'nao');
+    gravarObjeto_('Compras', linhaCompra_(id)._linha, { 'Conferido por': 'Lançada pelo escritório', 'Protocolos': r.protocolos, 'Despesa lançada': r.despesa });
+    registrar_('Compra na loja', id + ' ' + o.loja + ' R$ ' + o.valor.toFixed(2) + ' — ' + o.destino);
+    return 'Compra ' + id + ' registrada' + (r.protocolos ? ' (estoque: ' + r.protocolos + ')' : '') + (r.despesa ? ' e lançada nas despesas' : '') + '.';
+  });
+}
+
+/** Técnico que comprou na rua (app do celular). Fica para o escritório conferir. */
+function registrarCompraTecnico(ttoken, c) {
+  var nome = exigirTecnico_(ttoken);
+  c = c || {};
+  var o = validarCompra_(c);
+  return comTrava_(function () {
+    var foto = salvarFoto_(c.foto, 'nota-' + nome.replace(/\W+/g, '_') + '-' + Utilities.formatDate(agora_(), FUSO, 'yyyyMMdd-HHmmss'));
+    var id = gravarCompra_(o, 'Técnico: ' + nome, 'A conferir', foto);
+    registrar_('Compra do técnico', id + ' ' + nome + ' — ' + o.loja + ' R$ ' + o.valor.toFixed(2));
+    avisarDono_('🧾 Compra de material ' + id + ' — ' + nome, o.loja + (o.nota ? ' nº ' + o.nota : '') + ' — R$ ' + o.valor.toFixed(2) +
+      '\nPara: ' + o.destino + (o.os ? ' (OS ' + o.os + ')' : '') + '\nPor quê: ' + o.justificativa + '\nItens: ' + textoItens_(o) + '\nFoto da nota: ' + foto);
+    return 'Compra ' + id + ' enviada. O escritório vai conferir a nota; quando aprovar, o material aparece no seu nome.';
+  });
+}
+
+/** Escritório confere a compra do técnico: aprova (entra no estoque e fica com o técnico) ou recusa. */
+function conferirCompra(token, id, aprovar, resposta, lancarDespesa) {
+  exigir_(token);
+  return comTrava_(function () {
+    var c = linhaCompra_(id);
+    if (c['Situação'] !== 'A conferir') throw new Error('Esta compra já foi ' + String(c['Situação']).toLowerCase() + '.');
+    var tec = String(c['Quem comprou']).replace(/^Técnico:\s*/, '');
+    if (!aprovar) {
+      if (String(resposta || '').trim().length < 5) throw new Error('Diga o motivo da recusa.');
+      gravarObjeto_('Compras', c._linha, { 'Situação': 'Recusada', 'Conferido por': 'Escritório', 'Resposta': resposta });
+      registrar_('Compra recusada', id + ' — ' + resposta);
+      return 'Compra ' + id + ' recusada.';
+    }
+    var o = JSON.parse(prop('compra_dados_' + id) || 'null');
+    if (!o) throw new Error('Dados da compra não encontrados.');
+    var r = efetivarCompra_(id, o, tec, 'Escritório', lancarDespesa !== false);
+    gravarObjeto_('Compras', c._linha, { 'Situação': 'Conferida', 'Conferido por': 'Escritório', 'Resposta': resposta || '', 'Protocolos': r.protocolos, 'Despesa lançada': r.despesa });
+    registrar_('Compra conferida', id + ' — ' + tec);
+    return 'Compra ' + id + ' conferida' + (r.protocolos ? '. Material no nome de ' + tec + ' (' + r.protocolos + ')' : '') + (r.despesa ? '. Lançada nas despesas' : '') + '.';
+  });
+}
+
+/** IA lê a foto da nota e sugere loja, número, valor e itens (precisa da chave da IA). */
+function lerNotaComIA(token, foto) {
+  var ok = false;
+  try { exigir_(token); ok = true; } catch (e) {}
+  if (!ok) exigirTecnico_(token);
+  if (!cfg_('anthropic_key')) throw new Error('A leitura automática da nota precisa da chave da IA (Configurações). Preencha os campos à mão.');
+  var m = String(foto || '').match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!m) throw new Error('Tire a foto da nota primeiro.');
+  var produtos = lerAba_('Estoque').map(function (e) { return e['Código'] + ' = ' + e['Produto']; }).join('\n');
+  var txt = chamarClaude_('Você lê notas fiscais, cupons e orçamentos de lojas brasileiras. Responda SOMENTE com um JSON, sem texto em volta.',
+    [{ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } },
+     { type: 'text', text: 'Leia esta nota/orçamento e responda neste formato JSON: {"loja":"","nota":"número da nota ou orçamento","valor":0.0,"itens":[{"descricao":"","quantidade":0,"codigo":"código do nosso estoque se for o mesmo produto, senão vazio"}]}\nNosso estoque (código = produto):\n' + produtos }], 1500);
+  var j = String(txt || '').match(/\{[\s\S]*\}/);
+  if (!j) throw new Error('A IA não conseguiu ler a nota. Preencha à mão.');
+  var r;
+  try { r = JSON.parse(j[0]); } catch (e) { throw new Error('A IA não conseguiu ler a nota. Preencha à mão.'); }
+  var cods = {}; lerAba_('Estoque').forEach(function (e) { cods[String(e['Código'])] = 1; });
+  r.itens = (r.itens || []).map(function (i) { return { descricao: String(i.descricao || ''), quantidade: num_(i.quantidade) || 1, codigo: cods[String(i.codigo || '')] ? String(i.codigo) : '' }; });
+  return r;
 }
 
 /* ============================== Tela (gerada de Index.html) ============================== */
@@ -1702,7 +1880,7 @@ function menu() {
   var inc = D.incidentes.filter(function (i) { return i['Status'] === 'Aberto'; }).length;
   var off = D.rbs.filter(function (r) { return r['Status'] && r['Status'] !== 'Online'; }).length;
   var osa = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; }).length;
-  var b = { incidentes: inc, rede: off, os: osa, estoque: (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; }).length + (D.alertasEstoque || []).filter(function (a) { return a.nivel === 'er'; }).length };
+  var b = { incidentes: inc, rede: off, os: osa, estoque: (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; }).length + (D.compras || []).filter(function (c) { return c['Situação'] === 'A conferir'; }).length + (D.alertasEstoque || []).filter(function (a) { return a.nivel === 'er'; }).length };
   $('#menu').innerHTML = '<h1>⚡ Provedor<b>IA</b></h1>' + PAGS.map(function (p) {
     return '<a href="#' + p[0] + '" class="' + (PAG === p[0] ? 'at' : '') + '">' + p[1] + (b[p[0]] ? '<span class="bdg">' + b[p[0]] + '</span>' : '') + '</a>';
   }).join('') + '<div style="margin-top:18px;padding:0 8px" class="sub mst">' + esc(D.nome) + '<br>' + (D.automacao ? '🟢 Vigia 24h ligado' : '🟡 Vigia 24h desligado') + '<br>' + (D.ia ? '🟢 IA ligada' : '⚪ IA em modo regras') + '<br><br><button class="pq" onclick="sair()">Sair</button></div>';
@@ -1983,9 +2161,10 @@ PAGINAS.estoque = function () {
   var mt = D.materialTecnicos || {}, comTec = Object.keys(mt).reduce(function (a, t) { return a + mt[t].valor; }, 0);
   var pend = (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; });
   var integ = D.integridade;
-  var abas = [['almox', '🏬 Almoxarifado'], ['tecnicos', '🧑‍🔧 Com os técnicos'], ['pedidos', '📥 Pedidos' + (pend.length ? ' (' + pend.length + ')' : '')], ['movs', '📜 Movimentos'], ['seriais', '🏷️ Seriais'], ['equipe', '👷 Técnicos'], ['confs', '📋 Conferências'], ['relat', '📊 Relatório do mês']];
+  var cConf = (D.compras || []).filter(function (c) { return c['Situação'] === 'A conferir'; }).length;
+  var abas = [['almox', '🏬 Almoxarifado'], ['tecnicos', '🧑‍🔧 Com os técnicos'], ['pedidos', '📥 Pedidos' + (pend.length ? ' (' + pend.length + ')' : '')], ['compras', '🧾 Compras' + (cConf ? ' (' + cConf + ')' : '')], ['movs', '📜 Movimentos'], ['seriais', '🏷️ Seriais'], ['equipe', '👷 Técnicos'], ['confs', '📋 Conferências'], ['relat', '📊 Relatório do mês']];
   var h = topo('Estoque — controle rígido', 'Almoxarifado ' + brl(total) + ' · com os técnicos ' + brl(comTec) + ' · ' + (integ ? (integ.ok ? '🔒 integridade OK (' + esc(integ.quando) + ')' : '<b style="color:#f87171">🚨 ' + esc(integ.problema) + '</b>') : 'integridade ainda não verificada'),
-    '<button class="pri" onclick="formMov(\\'retirada\\')">🧑‍🔧 Retirada</button><button class="pri" onclick="formMov(\\'devolucao\\')">↩️ Devolução</button><button onclick="formMov(\\'uso\\')">🏠 Instalado</button><button onclick="formMov(\\'entrada\\')">⬇️ Entrada</button><button onclick="menuMov()">Mais…</button>');
+    '<button class="pri" onclick="formMov(\\'retirada\\')">🧑‍🔧 Retirada</button><button class="pri" onclick="formMov(\\'devolucao\\')">↩️ Devolução</button><button onclick="formMov(\\'uso\\')">🏠 Instalado</button><button onclick="formMov(\\'entrada\\')">⬇️ Entrada</button><button onclick="formCompra()">🧾 Compra na loja</button><button onclick="menuMov()">Mais…</button>');
   var al = D.alertasEstoque || [];
   if (al.length) h += '<div class="card" style="margin-bottom:12px;border-color:#7f1d1d"><h3>⚠️ Atenção no estoque</h3><div class="feed">' + al.map(function (a) { return '<div><span class="chip ' + a.nivel + '">' + (a.nivel === 'er' ? 'grave' : 'atenção') + '</span> ' + esc(a.texto) + '</div>'; }).join('') + '</div></div>';
   h += '<div class="lin" style="margin-bottom:10px">' + abas.map(function (a) { return '<button class="pq' + (EST_ABA === a[0] ? ' pri' : '') + '" onclick="EST_ABA=\\'' + a[0] + '\\';PAGINAS.estoque()">' + a[1] + '</button>'; }).join('') + '</div><div class="card">';
@@ -2006,6 +2185,13 @@ PAGINAS.estoque = function () {
       ['Situação', function (p) { return chipStatus(p['Situação'] === 'Pendente' ? 'Aberta' : p['Situação'] === 'Entregue' ? 'OK' : 'Cancelada').replace(/>[^<]+</, '>' + esc(p['Situação']) + '<') + '<div class="sub">' + esc(p['Protocolos'] || p['Resposta']) + '</div>'; }],
       ['', function (p) { return p['Situação'] !== 'Pendente' ? '' : '<div class="lin"><button class="pq pri" onclick="formMov(\\'retirada\\',{tecnico:\\'' + esc(p['Técnico']) + '\\',codigo:\\'' + esc(p['Código do produto']) + '\\',quantidade:' + num(p['Quantidade']) + ',pedido:' + p._linha + '})">Entregar</button><button class="pq" onclick="var m=prompt(\\'Motivo da recusa\\');if(m!==null)acao(apiT(\\'recusarPedido\\',' + p._linha + ',m))">Recusar</button></div>'; }]],
       (D.pedidos || []).slice().reverse(), 'Nenhum pedido dos técnicos.');
+  if (EST_ABA === 'compras') h += '<div class="lin" style="margin-bottom:8px;justify-content:space-between"><span class="sub">Material comprado direto na loja, com a foto da nota e para onde foi.</span><button class="pq pri" onclick="formCompra()">🧾 Registrar compra na loja</button></div>' +
+    tabela([['Nº', function (c) { return '<b>' + esc(c['Nº']) + '</b><div class="sub">' + esc(c['Data']) + '</div>'; }], ['Quem comprou', function (c) { return esc(String(c['Quem comprou']).replace(/^Técnico:\\s*/, '🧑‍🔧 ')); }],
+      ['Loja / nota', function (c) { return '<b>' + esc(c['Loja / fornecedor']) + '</b><div class="sub">' + esc(c['Nº nota / orçamento']) + '</div>' + brl(c['Valor total (R$)']) + (c['Foto da nota'] ? ' <a target="_blank" href="' + esc(c['Foto da nota']) + '">🧾 ver nota</a>' : ''); }],
+      ['Para onde vai', function (c) { return '<b>' + esc(c['Para onde vai']) + '</b>' + (c['Nº OS'] ? ' (OS ' + esc(c['Nº OS']) + ')' : '') + (c['Cliente'] ? ' → ' + esc(c['Cliente']) : '') + '<div class="sub">' + esc(c['Justificativa']) + '</div><div class="sub">📦 ' + esc(c['Itens']) + '</div>'; }],
+      ['Situação', function (c) { return chipStatus({ 'Lançada': 'OK', 'Conferida': 'OK', 'A conferir': 'Aberta', 'Recusada': 'Cancelada' }[c['Situação']] || 'nt').replace(/>[^<]+</, '>' + esc(c['Situação']) + '<') + '<div class="sub">' + esc(c['Protocolos']) + ' ' + esc(c['Resposta']) + (c['Despesa lançada'] ? ' · 💰 nas despesas' : '') + '</div>'; }],
+      ['', function (c) { return c['Situação'] !== 'A conferir' ? '' : '<div class="lin"><button class="pq pri" onclick="aprovarCompra(\\'' + esc(c['Nº']) + '\\')">✅ Conferi a nota</button><button class="pq" onclick="var m=prompt(\\'Motivo da recusa (o técnico vai ver)\\');if(m!==null)acao(apiT(\\'conferirCompra\\',\\'' + esc(c['Nº']) + '\\',false,m))">Recusar</button></div>'; }]],
+      (D.compras || []).slice().reverse(), 'Nenhuma compra na loja registrada.');
   if (EST_ABA === 'movs') h += '<div class="lin" style="margin-bottom:8px"><input id="fm" placeholder="Filtrar: técnico, produto, cliente, serial, protocolo…" style="max-width:360px" value="' + esc(window.FM || '') + '"><button class="pq" onclick="acao(apiT(\\'verificarIntegridade\\').then(function(r){return r.ok?\\'🔒 Integridade OK: \\'+r.verificados+\\' movimentos conferidos.\\':\\'🚨 \\'+r.problema}))">🔒 Verificar integridade</button></div>' +
     tabela([['Protocolo', function (m) { return '<b>' + esc(m['Protocolo'] || '—') + '</b><div class="sub">' + esc(m['Data']) + '</div>'; }], ['Movimento', function (m) { return esc(m['Tipo']) + ': <b>' + esc(m['Quantidade']) + '</b> ' + esc(m['Produto']) + (m['Serial / MAC'] ? '<div class="sub">🏷️ ' + esc(m['Serial / MAC']) + '</div>' : ''); }],
       ['Com quem', function (m) { return esc(m['Técnico']) + (m['Cliente'] ? ' → ' + esc(m['Cliente']) : '') + (m['Nº OS'] ? ' (OS ' + esc(m['Nº OS']) + ')' : '') + '<div class="sub">' + esc(m['Fornecedor / nota fiscal']) + ' ' + esc(m['Observação']) + '</div>'; }],
@@ -2079,12 +2265,75 @@ function formMov(a, pre) {
   function mostraSerial() { var p = prodPorCod(sel.value); $('#sx').style.display = seriado(p) || a === 'cadastrar_seriais' ? '' : 'none'; }
   sel.onchange = mostraSerial; mostraSerial();
 }
-function lerFoto(sel) {
+/* ---------- Compra na loja (foto da nota + para onde vai) ---------- */
+var DESTINOS = ['Almoxarifado (estoque)', 'Ordem de serviço / cliente', 'Obra ou manutenção da rede', 'Uso da empresa (escritório, veículo, ferramenta)', 'Outro'];
+var CP = null; // { produtos:[{codigo,produto,seriado}], ia, token, tecnico }
+function htmlCompra(clientes, os) {
+  return '<div class="card" style="border-color:var(--az);margin-bottom:10px"><label style="margin-top:0">🧾 Foto da nota / orçamento da loja (obrigatória)</label><input type="file" accept="image/*" capture="environment" id="cf">' +
+    (CP.ia ? '<button type="button" class="pq" style="margin-top:6px" onclick="iaNota()">🤖 Ler a nota com IA (preenche sozinho)</button>' : '') + '</div>' +
+    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><div><label>Loja / fornecedor</label><input id="cl1" placeholder="ex.: MCM Materiais Elétricos"></div><div><label>Nº da nota ou orçamento</label><input id="cn"></div></div>' +
+    '<label>Valor total da nota (R$)</label><input id="cv" inputmode="decimal">' +
+    '<label>Para onde vai o material?</label><select id="cd">' + DESTINOS.map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('') + '</select>' +
+    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><div><label>Nº da OS (se for para uma OS)</label><input id="co" list="lco" inputmode="numeric"><datalist id="lco">' + os.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</datalist></div>' +
+    '<div><label>Cliente (se for para um cliente)</label><input id="cc" list="lcc"><datalist id="lcc">' + clientes.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div></div>' +
+    '<label>Por que comprou / onde vai usar? (obrigatório)</label><textarea id="cj" rows="2" placeholder="ex.: faltou conector na rua, instalação do cliente João no Centro"></textarea>' +
+    '<label>Itens do estoque comprados</label><div id="ci"></div><button type="button" class="pq" style="margin-top:6px" onclick="linhaItem()">+ Item do estoque</button>' +
+    '<label>Outros itens (que não são do estoque)</label><textarea id="cx" rows="2" placeholder="ex.: 2 fitas isolantes, 1 abraçadeira"></textarea>';
+}
+function linhaItem(cod, q, desc) {
+  var d = document.createElement('div'); d.className = 'card it'; d.style.cssText = 'padding:8px;margin-top:6px';
+  d.innerHTML = (desc ? '<div class="sub">Na nota: ' + esc(desc) + '</div>' : '') + '<div class="lin"><select class="ic" style="flex:2"><option value="">— escolha o produto —</option>' + CP.produtos.map(function (p) { return '<option value="' + esc(p.codigo) + '"' + (p.codigo === cod ? ' selected' : '') + '>' + esc(p.produto) + '</option>'; }).join('') + '</select><input class="iq" type="number" value="' + (q || 1) + '" style="max-width:80px"><button type="button" class="pq" onclick="this.closest(\\'.it\\').remove()">✕</button></div><textarea class="is" rows="2" placeholder="Seriais / MAC, um por linha" style="display:none;margin-top:6px"></textarea>';
+  $('#ci').appendChild(d);
+  var sel = d.querySelector('.ic'); function mostra() { var p = CP.produtos.filter(function (x) { return x.codigo === sel.value; })[0]; d.querySelector('.is').style.display = p && p.seriado ? '' : 'none'; }
+  sel.onchange = mostra; mostra();
+}
+function lerCompra() {
+  var itens = []; document.querySelectorAll('#ci .it').forEach(function (d) { var c = d.querySelector('.ic').value; if (c) itens.push({ codigo: c, quantidade: d.querySelector('.iq').value, seriais: d.querySelector('.is').value }); });
+  return lerFoto('#cf', 1600).then(function (f) {
+    return { foto: f, loja: $('#cl1').value, nota: $('#cn').value, valor: $('#cv').value, destino: $('#cd').value, os: $('#co').value, cliente: $('#cc').value, justificativa: $('#cj').value, itens: itens, outros: $('#cx').value, quem: ($('#cq2') || {}).value, despesa: $('#cdp') ? ($('#cdp').checked ? 'sim' : 'nao') : undefined };
+  });
+}
+function iaNota() {
+  if (!$('#cf').files[0]) { toast('Tire a foto da nota primeiro.'); return; }
+  toast('Lendo a nota…', 30000);
+  lerFoto('#cf', 1600).then(function (f) { return api('lerNotaComIA', CP.token, f); }).then(function (r) {
+    if (r.loja) $('#cl1').value = r.loja; if (r.nota) $('#cn').value = r.nota; if (r.valor) $('#cv').value = String(r.valor).replace('.', ',');
+    var outros = [];
+    (r.itens || []).forEach(function (i) { if (i.codigo) linhaItem(i.codigo, i.quantidade, i.descricao); else outros.push(i.quantidade + ' ' + i.descricao); });
+    if (outros.length) $('#cx').value = ($('#cx').value ? $('#cx').value + '\\n' : '') + outros.join('\\n');
+    toast('Pronto. Confira o que a IA preencheu antes de enviar.', 6000);
+  }).catch(function (e) { toast(e.message, 7000); });
+}
+function formCompra() {
+  CP = { token: TK, ia: D.ia, produtos: D.estoque.map(function (e) { return { codigo: String(e['Código']), produto: e['Produto'], seriado: seriado(e) }; }) };
+  var os = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; }).map(function (o) { return [String(o['Nº']), o['Cliente']]; });
+  abrirModal('<h3>🧾 Compra na loja</h3><div class="sub">Para quando alguém vai buscar material direto na loja. O material entra no almoxarifado.</div>' +
+    '<label>Quem foi comprar</label><input id="cq2" placeholder="seu nome">' + htmlCompra(D.clientes.map(function (c) { return c['Nome']; }), os) +
+    '<label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="checkbox" id="cdp" checked style="width:auto"> Lançar como despesa paga (Financeiro)</label>' +
+    '<div id="cr" style="margin-top:10px"></div><div class="lin" style="margin-top:14px"><button class="pri" id="cb">Registrar compra</button><button onclick="fecharModal()">Cancelar</button></div>');
+  $('#cb').onclick = function () {
+    $('#cb').disabled = true;
+    lerCompra().then(function (c) { return apiT('registrarCompra', c); }).then(function (m) { fecharModal(); toast(m, 6000); EST_ABA = 'compras'; return recarregar().then(function () { desenhar(); }); })
+      .catch(function (e) { $('#cr').innerHTML = '<span style="color:#f87171">' + esc(e.message) + '</span>'; $('#cb').disabled = false; });
+  };
+}
+function aprovarCompra(id) {
+  var c = (D.compras || []).filter(function (x) { return x['Nº'] === id; })[0] || {};
+  if (!confirmar('Conferiu a foto da nota de ' + id + ' (' + c['Loja / fornecedor'] + ', ' + brl(c['Valor total (R$)']) + ')?\\n\\nO material entra no estoque e fica no nome do técnico.')) return;
+  var desp = confirmar('Lançar ' + brl(c['Valor total (R$)']) + ' como despesa paga no Financeiro?\\n(OK = sim, Cancelar = não)');
+  acao(apiT('conferirCompra', id, true, '', desp));
+}
+function tecCompra() {
+  CP = { token: TT, ia: TM.ia, produtos: TM.produtos };
+  tecForm('🧾 Comprei material na loja', '<div class="sub">Tire a foto da nota e diga para onde vai. O escritório confere e o material entra no seu nome.</div>' + htmlCompra(TM.clientes, TM.os.map(function (o) { return [o.numero, o.cliente]; })),
+    function () { return lerCompra().then(function (c) { return api('registrarCompraTecnico', TT, c); }); });
+}
+function lerFoto(sel, max) {
   return new Promise(function (ok) {
     var inp = typeof sel === 'string' ? document.querySelector(sel) : sel;
     if (!inp || !inp.files || !inp.files[0]) return ok('');
     var img = new Image(), r = new FileReader();
-    r.onload = function () { img.onload = function () { var m = 1280, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h)); var cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7)); }; img.onerror = function () { ok(''); }; img.src = r.result; };
+    r.onload = function () { img.onload = function () { var m = max || 1280, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h)); var cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7)); }; img.onerror = function () { ok(''); }; img.src = r.result; };
     r.readAsDataURL(inp.files[0]);
   });
 }
@@ -2159,9 +2408,10 @@ function carregarTec() {
 function telaTec() {
   var m = TM, cods = Object.keys(m.itens);
   $('#login').innerHTML = '<div class="topo"><div><h2>🧑‍🔧 ' + esc(m.nome) + '</h2><div class="sub">Material com você: ' + brl(m.valor) + '</div></div><div class="lin"><button class="pq" onclick="carregarTec()">🔄</button><button class="pq" onclick="sairTec()">Sair</button></div></div>' +
-    '<div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button class="pri" style="padding:14px" onclick="tecUso()">🏠 Instalei no cliente</button><button style="padding:14px" onclick="tecPedir()">📥 Pedir material</button><button style="padding:14px" onclick="tecPerda()">🚫 Perda / defeito</button><button style="padding:14px" onclick="tecHist()">📜 Meus movimentos</button></div>' +
+    '<div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button class="pri" style="padding:14px" onclick="tecUso()">🏠 Instalei no cliente</button><button style="padding:14px" onclick="tecPedir()">📥 Pedir material</button><button style="padding:14px" onclick="tecPerda()">🚫 Perda / defeito</button><button style="padding:14px" onclick="tecHist()">📜 Meus movimentos</button><button style="padding:14px;grid-column:1/-1" onclick="tecCompra()">🧾 Comprei material na loja</button></div>' +
     '<div class="card"><h3>📦 Meu material</h3>' + (cods.length ? cods.map(function (k) { var it = m.itens[k]; var ss = m.seriais.filter(function (s) { return s.codigo === k; }).map(function (s) { return s.serial; }); return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + it.qtd + ' ' + esc(it.unidade) + '</b> ' + esc(it.produto) + ' <span class="chip ' + (it.dias >= 7 ? 'al' : 'ok') + '">' + it.dias + ' dias</span>' + (ss.length ? '<div class="sub">🏷️ ' + esc(ss.join(', ')) + '</div>' : '') + '</div>'; }).join('') : '<div class="vazio">Nenhum material com você.</div>') + '</div>' +
     '<div class="card" style="margin-top:12px"><h3>🛠️ Minhas OS abertas</h3>' + (m.os.length ? m.os.map(function (o) { return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>OS ' + esc(o.numero) + '</b> — ' + esc(o.cliente) + ' <span class="sub">' + esc(o.bairro) + '</span><div class="sub">' + esc(o.tipo) + ': ' + esc(o.descricao) + '</div><button class="pq" onclick="tecUso(\\'' + esc(o.numero) + '\\',\\'' + esc(o.cliente) + '\\')">Lançar material desta OS</button></div>'; }).join('') : '<div class="vazio">Nenhuma OS aberta para você.</div>') + '</div>' +
+    ((m.compras || []).length ? '<div class="card" style="margin-top:12px"><h3>🧾 Minhas compras</h3>' + m.compras.map(function (c) { return '<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>' + esc(c.id) + '</b> ' + esc(c.loja) + ' ' + brl(c.valor) + ' — <b>' + esc(c.situacao) + '</b> <span class="sub">' + esc(c.data) + ' ' + esc(c.resposta) + '</span></div>'; }).join('') + '</div>' : '') +
     '<div class="card" style="margin-top:12px"><h3>📥 Meus pedidos</h3>' + (m.pedidos.length ? m.pedidos.map(function (p) { return '<div style="padding:6px 0;border-bottom:1px solid var(--bd)">' + esc(p['Quantidade']) + ' x ' + esc(p['Produto']) + ' — <b>' + esc(p['Situação']) + '</b> <span class="sub">' + esc(p['Data']) + ' ' + esc(p['Resposta']) + '</span></div>'; }).join('') : '<div class="vazio">Nenhum pedido.</div>') + '</div>';
 }
 function tecForm(titulo, corpo, enviar) {

@@ -19,6 +19,7 @@ var ABAS_NOVAS = {
   'Técnicos': ['Nome', 'WhatsApp', 'CPF', 'Ativo', 'Limite em mãos (R$)', 'Observações'],
   'Seriais': ['Serial / MAC', 'Código do produto', 'Produto', 'Situação', 'Técnico', 'Cliente', 'Nº OS', 'Atualizado em', 'Último protocolo'],
   'Pedidos de material': ['Data', 'Técnico', 'Código do produto', 'Produto', 'Quantidade', 'Para que (OS / cliente)', 'Situação', 'Resposta', 'Protocolos'],
+  'Compras': ['Nº', 'Data', 'Quem comprou', 'Loja / fornecedor', 'Nº nota / orçamento', 'Valor total (R$)', 'Para onde vai', 'Justificativa', 'Nº OS', 'Cliente', 'Itens', 'Foto da nota', 'Situação', 'Conferido por', 'Resposta', 'Protocolos', 'Despesa lançada'],
   'Conferências': ['Data', 'Técnico', 'Código do produto', 'Produto', 'Sistema diz', 'Contado', 'Diferença', 'Seriais faltando', 'Resultado', 'Protocolos']
 };
 
@@ -66,7 +67,7 @@ function doPost(e) {
 // Funções que a tela pode chamar (todas, menos as de login, exigem o token de acesso).
 var PUBLICAS = ['situacaoAcesso', 'criarSenha', 'entrar', 'sair', 'carregarTudo', 'salvarLinha', 'apagarLinha',
   'gerarFaturasDoMes', 'darBaixaFatura', 'concluirOS', 'movimentarEstoque', 'estornarMovimento', 'salvarTecnico',
-  'conferirTecnico', 'verificarIntegridade', 'historicoSerial', 'entrarTecnico', 'meuMaterial', 'registrarUsoTecnico', 'pedirMaterial', 'recusarPedido', 'relatorioEstoque', 'salvarRB', 'lerRBAgora',
+  'conferirTecnico', 'verificarIntegridade', 'historicoSerial', 'entrarTecnico', 'meuMaterial', 'registrarUsoTecnico', 'pedirMaterial', 'recusarPedido', 'registrarCompra', 'registrarCompraTecnico', 'conferirCompra', 'lerNotaComIA', 'relatorioEstoque', 'salvarRB', 'lerRBAgora',
   'pingPelaRB', 'resolverIncidente', 'perguntarCopiloto', 'escreverMensagem', 'salvarConfig', 'lerConfig',
   'ligarAutomacoes', 'testarAviso', 'simularAtendimento', 'bloquearCliente', 'trocarSenha', 'leiturasDaRB'];
 
@@ -330,6 +331,7 @@ function carregarTudo(token) {
   d.tecnicos = lerAba_('Técnicos');
   d.appTecnico = ScriptApp.getService().getUrl() + '?app=tecnico';
   d.pedidos = lerAba_('Pedidos de material').slice(-100);
+  d.compras = lerAba_('Compras').slice(-200);
   d.conferencias = lerAba_('Conferências').slice(-100);
   d.cfgEstoque = { dias_alerta: cfgEst_('estoque_dias_alerta', '7'), dias_bloqueio: cfgEst_('estoque_dias_bloqueio', '15'), exige_pin: cfgEst_('estoque_exige_pin', 'sim'), exige_foto: cfgEst_('estoque_exige_foto', 'sim'), exige_gps: cfgEst_('estoque_exige_gps', 'nao') };
   d.seriais = lerAba_('Seriais');

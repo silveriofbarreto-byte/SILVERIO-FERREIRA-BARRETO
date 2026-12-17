@@ -166,3 +166,36 @@ test('relatório do mês por técnico', () => {
   const r = c.relatorioEstoque(tk, mes)[0];
   assert.equal(r.tecnico, 'Carlos'); assert.equal(r.retirado, 50); assert.equal(r.instalado, 30); assert.equal(r.perdas, 5); assert.equal(r.os, 1); assert.equal(r.perdaPct, 10);
 });
+
+test('compra na loja: foto da nota obrigatória, destino, técnico fica com o material após conferência', () => {
+  const { c, tk } = preparar();
+  const base = { foto: FOTO, loja: 'MCM Materiais Elétricos', nota: '4521', valor: '87,50', destino: 'Ordem de serviço / cliente', os: '1', justificativa: 'faltou cabo na instalação da Ana', itens: [{ codigo: 'CABO-DROP', quantidade: 50 }], outros: '2 fitas isolantes' };
+  assert.throws(() => c.registrarCompra(tk, Object.assign({}, base, { foto: '' })), /foto da nota/);
+  assert.throws(() => c.registrarCompra(tk, Object.assign({}, base, { justificativa: 'cabo' })), /Explique/);
+  assert.throws(() => c.registrarCompra(tk, Object.assign({}, base, { os: '77' })), /OS 77 não existe/);
+  assert.throws(() => c.registrarCompra(tk, Object.assign({}, base, { itens: [{ codigo: 'ONU-WIFI6', quantidade: 1 }] })), /serial/);
+  // escritório: entra direto no almoxarifado e vira despesa
+  assert.match(c.registrarCompra(tk, Object.assign({}, base, { quem: 'Silvério' })), /CMP-0001 registrada.*MOV-.*despesas/);
+  let d = c.carregarTudo(tk);
+  assert.equal(saldo(c, tk, 'CABO-DROP'), 1050);
+  assert.equal(d.compras[0]['Situação'], 'Lançada'); assert.equal(d.compras[0]['Cliente'], 'Ana Lima'); assert.match(d.compras[0]['Foto da nota'], /drive.google.com/);
+  assert.ok(d.despesas.some(x => /CMP-0001/.test(x['Descrição']) && Number(x['Valor (R$)']) === 87.5));
+  // técnico compra na rua: fica a conferir, nada entra antes
+  const tt = c.entrarTecnico('Pedro', '5678').token;
+  assert.match(c.registrarCompraTecnico(tt, Object.assign({}, base, { os: '', destino: 'Obra ou manutenção da rede', itens: [{ codigo: 'CABO-DROP', quantidade: 30 }] })), /CMP-0002 enviada/);
+  d = c.carregarTudo(tk);
+  assert.equal(d.compras[1]['Situação'], 'A conferir');
+  assert.ok(d.alertasEstoque.some(a => /CMP-0002/.test(a.texto)));
+  assert.equal(c.meuMaterial(tt).compras[0].situacao, 'A conferir');
+  assert.ok(!d.materialTecnicos.Pedro);
+  assert.throws(() => c.conferirCompra(tk, 'CMP-0002', false, ''), /motivo/);
+  assert.match(c.conferirCompra(tk, 'CMP-0002', true, '', false), /Material no nome de Pedro/);
+  d = c.carregarTudo(tk);
+  assert.equal(d.materialTecnicos.Pedro.itens['CABO-DROP'].qtd, 30);
+  assert.equal(saldo(c, tk, 'CABO-DROP'), 1050);
+  assert.equal(d.compras[1]['Situação'], 'Conferida');
+  assert.throws(() => c.conferirCompra(tk, 'CMP-0002', true), /já foi conferida/);
+  assert.equal(c.verificarIntegridade(tk).ok, true);
+  // técnico não consegue registrar compra como escritório
+  assert.throws(() => c.registrarCompra(tt, base), /SESSAO_EXPIRADA/);
+});

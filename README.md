@@ -130,6 +130,10 @@ estão no começo do arquivo. Testes: `node --test google-apps-script/teste/`.
 - Bloqueio do técnico por material parado há muitos dias ou acima do limite em R$; conferência física;
   alerta de consumo fora do normal; pedidos de material; relatório do mês por técnico.
 - App do técnico no celular: o mesmo link `/exec` com `?app=tecnico` (entra com nome e PIN).
+- Compra na loja: quem foi buscar material (dono, escritório ou técnico) tira foto da nota/orçamento, diz para
+  onde vai (OS, cliente, rede, estoque) e por quê. Compra de técnico fica "A conferir" até o escritório aprovar;
+  aí o material entra no estoque, fica no nome do técnico e pode virar despesa paga. Com a chave da IA, a foto
+  da nota é lida automaticamente.
 
 ## Testes
 
