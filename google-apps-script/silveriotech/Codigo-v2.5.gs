@@ -4067,7 +4067,7 @@ PAGINAS.painel = function () {
 
 /* ---------- Rede / RBs ---------- */
 PAGINAS.rede = function () {
-  var bt = '<button class="pri" onclick="formRB()">+ Cadastrar RB</button>' + (D.automacao ? '' : '<button onclick="ligarVigia()">Ligar vigia 24h</button>');
+  var bt = '<button class="pri" onclick="comandosRB()">Preparar RB nova (comandos)</button><button onclick="formRB()">+ Cadastrar RB</button>' + (D.automacao ? '' : '<button onclick="ligarVigia()">Ligar vigia 24h</button>');
   $('#main').innerHTML = topo('Monitoramento das RBs', 'RouterOS 7 pela API REST. ' + (D.automacao ? 'O vigia lê todas as RBs a cada 5 minutos, mesmo com o site fechado.' : '<b style="color:var(--am)">O vigia automático está desligado.</b>'), bt) +
     (D.rbs.length ? '<div class="grid g2">' + D.rbs.map(cartaoRB).join('') + '</div>' : '<div class="card vazio">Nenhuma RB cadastrada.</div>') +
     '<div class="card" style="margin-top:12px"><h3>Outros equipamentos (OLTs, switches, rádios)</h3>' + tabela([
@@ -4091,6 +4091,55 @@ function cartaoRB(r) {
     (r['Erro'] ? '<div style="color:#f87171;margin-top:6px">' + esc(r['Erro']) + '</div>' : '') +
     (ifs ? '<div style="margin-top:8px">' + ifs + '</div>' : '') +
     '<div class="lin" style="margin-top:10px"><button class="pq" onclick="lerRB(\\'' + esc(r['Nome']) + '\\')">Ler agora</button><button class="pq" onclick="historicoRB(\\'' + esc(r['Nome']) + '\\')">Histórico</button><button class="pq" onclick="pingRB(\\'' + esc(r['Nome']) + '\\')">Ping pela RB</button><button class="pq" onclick="formRB(' + r._linha + ')">Editar</button></div></div>';
+}
+function senhaAleatoria(n) {
+  var c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', a = new Uint32Array(n || 16), s = '';
+  (window.crypto || window.msCrypto).getRandomValues(a);
+  for (var i = 0; i < a.length; i++) s += c[a[i] % c.length];
+  return s;
+}
+function textoComandosRB(o) {
+  var grupo = 'provedoria-' + (o.bloquear ? 'controle' : 'leitura');
+  var pol = 'read,api,rest-api,test' + (o.bloquear ? ',write' : '');
+  return [
+    '# SILVERIOTECH - preparar a RB ' + (o.nome || '') + ' para o monitoramento',
+    ':if ([:len [/certificate find name=provedoria-ca]]=0) do={/certificate add name=provedoria-ca common-name=provedoria-ca days-valid=3650 key-usage=key-cert-sign,crl-sign; /certificate sign provedoria-ca}',
+    ':if ([:len [/certificate find name=provedoria]]=0) do={/certificate add name=provedoria common-name=provedoria days-valid=3650; /certificate sign provedoria ca=provedoria-ca}',
+    '/ip service set www-ssl certificate=provedoria port=' + o.porta + ' disabled=no',
+    ':if ([:len [/user group find name=' + grupo + ']]=0) do={/user group add name=' + grupo + ' policy=' + pol + '}',
+    ':if ([:len [/user find name=' + o.usuario + ']]=0) do={/user add name=' + o.usuario + ' group=' + grupo + ' password=' + o.senha + '} else={/user set [find name=' + o.usuario + '] group=' + grupo + ' password=' + o.senha + '}',
+    ':if ([:len [/ip firewall filter find comment="SILVERIOTECH monitoramento"]]=0) do={:if ([:len [/ip firewall filter find]]>0) do={/ip firewall filter add chain=input protocol=tcp dst-port=' + o.porta + ' action=accept comment="SILVERIOTECH monitoramento" place-before=0} else={/ip firewall filter add chain=input protocol=tcp dst-port=' + o.porta + ' action=accept comment="SILVERIOTECH monitoramento"}}',
+    '/ip service print where name=www-ssl'
+  ].join('\\n');
+}
+function comandosRB() {
+  abrirModal('<h3>Comandos para preparar a RB</h3><div class="sub">Preencha, copie os comandos e cole no terminal da RB (Winbox > New Terminal). Depois clique em "Salvar a RB no sistema". A senha é criada aqui, vai só para a RB e para o Google, e não aparece na planilha.</div>' +
+    '<label>Nome da RB no sistema</label><input id="crn" placeholder="ex.: RB-Cotia-1">' +
+    '<label>Endereço (IP público ou DNS da RB)</label><input id="cre" placeholder="ex.: 200.100.50.10 ou xxxx.sn.mynetname.net">' +
+    '<div class="grid" style="grid-template-columns:1fr 1fr"><div><label>Porta do HTTPS</label><input id="crp" value="8443" inputmode="numeric"></div><div><label>Local / POP</label><input id="crl"></div></div>' +
+    '<label>O que o sistema pode fazer na RB</label><select id="crb"><option value="0">Só ler (CPU, memória, clientes, ping)</option><option value="1">Ler e bloquear/reconectar clientes</option></select>' +
+    '<label>Comandos (copie tudo e cole na RB)</label><textarea id="crt" rows="10" readonly style="font-family:monospace;font-size:12px"></textarea>' +
+    '<div class="lin" style="margin-top:10px"><button class="pq" id="crc">Copiar comandos</button><button class="pq" id="crs">Gerar outra senha</button></div>' +
+    '<div class="sub" style="margin-top:8px">Se a RB não tem IP fixo, rode na RB: /ip cloud set ddns-enabled=yes e depois /ip cloud print. Use o dns-name como endereço.</div>' +
+    '<div id="crr" style="margin-top:8px"></div><div class="lin" style="margin-top:14px"><button class="pri" id="crv">Salvar a RB no sistema</button><button onclick="fecharModal()">Fechar</button></div>');
+  var senha = senhaAleatoria(16);
+  var monta = function () {
+    var p = String($('#crp').value || '8443').replace(/\\D/g, '') || '8443';
+    $('#crt').value = textoComandosRB({ nome: $('#crn').value.trim(), porta: p, usuario: 'provedoria', senha: senha, bloquear: $('#crb').value === '1' });
+  };
+  ['#crn', '#crp'].forEach(function (s) { $(s).oninput = monta; });
+  $('#crb').onchange = monta;
+  $('#crs').onclick = function () { senha = senhaAleatoria(16); monta(); toast('Senha nova gerada. Cole os comandos de novo na RB.'); };
+  $('#crc').onclick = function () { $('#crt').select(); try { navigator.clipboard.writeText($('#crt').value); } catch (e) { document.execCommand('copy'); } toast('Comandos copiados. Cole no terminal da RB.'); };
+  $('#crv').onclick = function () {
+    var nome = $('#crn').value.trim(), end = $('#cre').value.trim();
+    if (!nome || !end) { $('#crr').innerHTML = '<span style="color:#f87171">Preencha o nome e o endereço da RB.</span>'; return; }
+    $('#crv').disabled = true;
+    apiT('salvarRB', null, { 'Nome': nome, 'Endereço (IP ou DNS)': end, 'Porta': String($('#crp').value || '8443').replace(/\\D/g, ''), 'HTTPS': 'Sim', 'Usuário': 'provedoria', 'Local / POP': $('#crl').value.trim() }, senha)
+      .then(function () { fecharModal(); toast('RB salva. Depois de colar os comandos na RB, clique em "Ler agora".', 7000); return recarregar().then(function () { desenhar(); }); })
+      .catch(function (e) { $('#crr').innerHTML = '<span style="color:#f87171">' + esc(e.message) + '</span>'; $('#crv').disabled = false; });
+  };
+  monta();
 }
 function rbPorLinha(l) { return D.rbs.filter(function (r) { return r._linha === l; })[0] || {}; }
 function formRB(l) {
