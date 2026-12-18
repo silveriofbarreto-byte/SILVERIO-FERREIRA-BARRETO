@@ -4,6 +4,11 @@
  * 2) Escolha a função "instalar" no topo e clique em Executar.
  * 3) Implantar > Nova implantação > App da Web (acesso: Qualquer pessoa).
  *
+ * NOVO NA VERSÃO 14: relatório INDIVIDUAL de cada RB (PDF só da unidade) e, em todo relatório, a parte
+ *   "Links de internet": cada link separado, com tempo no ar, quedas, tempo caído e maior queda.
+ *   No Telegram: /relatorio NOME (mês atual) ou /relatorio NOME passado. Todo dia 1º o e-mail leva o geral
+ *   e um PDF de cada RB.
+ *
  * NOVO NA VERSÃO 13 (mais rigoroso): RB fora do ar detectada em 1 minuto; internet lenta em 3 minutos;
  *   lembrete enquanto o problema continua (15, 30 min, 1, 2, 4, 8, 12 e 24 horas); e aviso quando a RB
  *   está no ar mas parou de mandar o relatório, a lista de clientes ou o registro. Não precisa colar nada de novo na RB.
@@ -870,13 +875,15 @@ function h_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => '&#'
 function dur_(m) { m = Math.round(m); if (m < 60) return m + ' min'; const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? d + 'd ' + h + 'h' : h + 'h ' + m % 60 + 'min'; }
 function num_(v, c) { return Number(v).toFixed(c || 0).replace('.', ','); }
 
-function montarPdf_(mes, quem) {
+function montarPdf_(mes, quem, so) {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(mes || ''); if (!m) throw new Error('Mês inválido.');
   const ini = new Date(Number(m[1]), m[2] - 1, 1).getTime(), fim = new Date(Number(m[1]), Number(m[2]), 1).getTime();
-  const cfg = config_(), ss = planilha_(), nomes = nomes_(ss), rel = relatorio_({ mes: mes }), logo = logo_(), titulo = MESES[m[2] - 1] + ' de ' + m[1], agora = Date.now();
+  const cfg = config_(), ss = planilha_(), nomes = nomes_(ss), rel = relatorio_({ mes: mes }).filter(r => !so || r.id === so), logo = logo_(), titulo = MESES[m[2] - 1] + ' de ' + m[1], agora = Date.now();
   const a = ss.getSheetByName('Eventos'), n = a.getLastRow() - 1;
-  const ev = (n > 0 ? a.getRange(2, 1, n, 6).getValues() : []).filter(l => nomes[l[1]] && l[0] >= ini && l[0] < fim && /^(queda|linkcaiu|tunel|link|reinicio|equip|conflito|limite|velocidade|pool|fibra|cabo|anomalia|lento)$/.test(l[2])).sort((x, y) => x[0] - y[0]);
-  const ch = chamados_().filter(c => c.aberto >= ini && c.aberto < fim);
+  const ev = (n > 0 ? a.getRange(2, 1, n, 6).getValues() : []).filter(l => nomes[l[1]] && (!so || l[1] === so) && l[0] >= ini && l[0] < fim && /^(queda|linkcaiu|tunel|link|reinicio|equip|conflito|limite|velocidade|pool|fibra|cabo|anomalia|lento)$/.test(l[2])).sort((x, y) => x[0] - y[0]);
+  const ch = chamados_().filter(c => (!so || c.id === so) && c.aberto >= ini && c.aberto < fim);
+  if (so && !rel.length) throw new Error('RB não encontrada.');
+  const unid = so ? rel[0].nome : '', lk = linksRel_(ss, rel, ini, fim, agora);
   const T = { linkcaiu: 'Link de internet caiu', queda: 'RB fora do ar', tunel: 'Túnel caiu', link: 'Troca de link', reinicio: 'Reinício da RB', equip: 'Equipamento parado', conflito: 'Conflito de IP', limite: 'Limite passado', velocidade: 'Velocidade baixa', pool: 'DHCP quase cheio', fibra: 'Fibra fraca', cabo: 'Erros no cabo', anomalia: 'Fora do normal', lento: 'Internet lenta' };
   const com = rel.filter(r => !r.sem), media = com.length ? com.reduce((s, r) => s + r.disp, 0) / com.length : 0, quedas = com.reduce((s, r) => s + r.quedas, 0), fora = com.reduce((s, r) => s + r.fora, 0), naMeta = com.filter(r => r.disp >= cfg.meta).length;
   const comLat = com.filter(r => r.lat != null), latMed = comLat.length ? Math.round(comLat.reduce((s, r) => s + r.lat, 0) / comLat.length) : null;
@@ -922,7 +929,7 @@ function montarPdf_(mes, quem) {
     '</style></head><body>' +
     // ---------- capa ----------
     '<div class="capa">' + (logo ? '<img src="' + logo + '" style="max-height:70px">' : '<div style="font-size:12pt;font-weight:bold;color:' + C.azul + '">' + h_(cfg.empresa || 'MONITOR DAS RBs') + '</div>') +
-    '<h1>Relatório Técnico da Rede</h1><div class="per">Estabilidade e qualidade da conexão · ' + h_(cfg.empresa || 'Rede corporativa') + ' · ' + titulo + '</div>' +
+    '<h1>' + (so ? 'Relatório Técnico · ' + h_(unid) : 'Relatório Técnico da Rede') + '</h1><div class="per">Estabilidade e qualidade da conexão · ' + h_(cfg.empresa || 'Rede corporativa') + ' · ' + titulo + '</div>' +
     '<table class="meta"><tr><td class="l">Documento nº</td><td><b>' + doc + '</b></td></tr><tr><td class="l">Período analisado</td><td>' + dh_(ini, 'dd/MM/yyyy') + ' a ' + dh_(Math.min(fim, agora) - 1, 'dd/MM/yyyy') + '</td></tr>' +
     '<tr><td class="l">Unidades monitoradas</td><td>' + rel.length + ' roteadores MikroTik (' + com.length + ' com dados no período)</td></tr><tr><td class="l">Meta de disponibilidade</td><td>' + num_(cfg.meta, 2) + '% por unidade</td></tr>' +
     '<tr><td class="l">Emitido em</td><td>' + dh_(agora, 'dd/MM/yyyy HH:mm') + '</td></tr><tr><td class="l">Emitido por</td><td>' + h_(quem || 'Envio automático do sistema') + '</td></tr></table></div>' +
@@ -937,6 +944,13 @@ function montarPdf_(mes, quem) {
       return ['<b>' + h_(r.nome) + '</b>', '<span style="color:' + st[1] + ';font-weight:bold">' + st[0] + '</span><br><span class="s">nota ' + nt + '</span>', '<span style="color:' + (r.disp >= cfg.meta ? C.verde : C.vermelho) + ';font-weight:bold">' + num_(r.disp, 2) + '%</span>', barra(r.disp >= 90 ? (r.disp - 90) * 10 : 1, r.disp >= cfg.meta ? C.verde : C.vermelho), r.quedas, dur_(r.fora), r.maior ? dur_(r.maior) : '–', r.tuneis, r.trocas, r.reinicios]; }),
       ['16%', '10%', '11%', '15%', '7%', '10%', '10%', '7%', '7%', '7%']) +
     '<p class="s" style="margin-top:4pt">Nota de estabilidade de 0 a 100: começa em 100 e perde pontos por ficar abaixo da meta, quedas, perda de pacotes, ping alto, períodos lentos e reinícios. Estável: 90 ou mais · Atenção: 70 a 89 · Instável: abaixo de 70.</p>' +
+    // ---------- links de internet, cada um separado ----------
+    '<div class="bl">' + sec('2B', 'Links de internet (cada link separado)') +
+    (lk.length ? tab(['Unidade', 'Link', 'Agora', 'Tempo no ar', '', 'Quedas', 'Tempo caído', 'Maior queda', 'Assumiu a internet'], lk.map(x => ['<b>' + h_(x.rb) + '</b>', h_(x.link), x.agora,
+      '<span style="color:' + (x.disp >= cfg.meta ? C.verde : C.vermelho) + ';font-weight:bold">' + num_(x.disp, 2) + '%</span>', barra(x.disp >= 90 ? (x.disp - 90) * 10 : 1, x.disp >= cfg.meta ? C.verde : C.vermelho),
+      x.quedas, x.fora ? dur_(x.fora) : '–', x.maior ? dur_(x.maior) : '–', x.assumiu ? x.assumiu + ' vez(es)' : '–']), ['15%', '20%', '9%', '10%', '12%', '7%', '10%', '9%', '8%']) +
+      '<p class="s" style="margin-top:4pt">Cada link é uma rota padrão da RB (o nome vem do comentário da rota). "Tempo no ar" conta só o tempo em que o próprio link funcionou, mesmo que a unidade tenha continuado no ar pelo outro link.</p>'
+      : '<p>Ainda sem dados dos links. Cole o código novo (versão ' + VERSAO_CODIGO_RB + ') nas RBs.</p>') + '</div>' +
     // ---------- 3 qualidade da conexão ----------
     '<div class="bl">' + sec(3, 'Qualidade da conexão') +
     tab(['Unidade', 'Operadora / plano', 'Ping médio', 'Ping (95%)', 'Perda média', 'Perda máx.', 'Velocidade medida', 'Uso médio / pico', 'Períodos lentos'], com.map(r => { const pl = cfg.link[r.id] || {};
@@ -963,15 +977,17 @@ function montarPdf_(mes, quem) {
     '<table class="ass"><tr><td><div class="ln">Responsável técnico</div></td><td><div class="ln">Data</div></td></tr></table>' +
     '<p class="s" style="margin-top:18pt">Documento ' + doc + ' · gerado pelo Monitor das RBs a partir das medições do sistema.</p>' +
     '</body></html>';
-  return { html: html, nome: 'Relatorio tecnico da rede ' + mes + '.pdf', titulo: titulo, doc: doc };
+  return { html: html, nome: (so ? 'Relatorio ' + unid.replace(/[^\w .-]/g, '') + ' ' : 'Relatorio tecnico da rede ') + mes + '.pdf', titulo: titulo, doc: doc, unid: unid };
 }
 
 function arquivoPdf_(r) { return Utilities.newBlob(r.html, 'text/html', 'r.html').getAs('application/pdf').setName(r.nome); }
-function pdf_(p, eu) { const r = montarPdf_(p.mes, eu && eu.nome ? eu.nome + ' (' + eu.login + ')' : ''); return { nome: r.nome, b64: Utilities.base64Encode(arquivoPdf_(r).getBytes()) }; }
+function pdf_(p, eu) { const r = montarPdf_(p.mes, eu && eu.nome ? eu.nome + ' (' + eu.login + ')' : '', p.id || ''); return { nome: r.nome, b64: Utilities.base64Encode(arquivoPdf_(r).getBytes()) }; }
 function enviarRelatorio_(p, eu) {
-  const cfg = config_(), para = cfg.emailsRelatorio || cfg.emails || prop_('EMAIL'), r = montarPdf_(p.mes, eu && eu.nome ? eu.nome + ' (' + eu.login + ')' : '');
+  const cfg = config_(), para = cfg.emailsRelatorio || cfg.emails || prop_('EMAIL'), quem = eu && eu.nome ? eu.nome + ' (' + eu.login + ')' : '', r = montarPdf_(p.mes, quem, p.id || '');
   if (!para) throw new Error('Coloque um e-mail em Configurações.');
-  MailApp.sendEmail(para, 'Relatório técnico da rede: ' + r.titulo + ' (' + r.doc + ')', 'Segue em anexo o relatório técnico da rede de ' + r.titulo + ': estabilidade, qualidade da conexão, saúde dos equipamentos e recomendações.\n\nDocumento ' + r.doc, { attachments: [arquivoPdf_(r)] });
+  const anexos = [arquivoPdf_(r)];
+  if (!p.id) { const ids = listar_(planilha_().getSheetByName('RBs')).map(x => x.id); if (ids.length > 1) ids.slice(0, 20).forEach(i => { try { anexos.push(arquivoPdf_(montarPdf_(p.mes, quem, i))); } catch (x) { console.error('PDF ' + i + ': ' + x.message); } }); }
+  MailApp.sendEmail(para, 'Relatório técnico ' + (p.id ? 'da ' + r.unid : 'da rede') + ': ' + r.titulo + ' (' + r.doc + ')', 'Segue em anexo o relatório técnico ' + (p.id ? 'da unidade ' + r.unid : 'da rede') + ' de ' + r.titulo + ': estabilidade, links de internet, qualidade da conexão, saúde dos equipamentos e recomendações.' + (anexos.length > 1 ? '\n\nO primeiro PDF é o geral; os outros são o relatório individual de cada RB.' : '') + '\n\nDocumento ' + r.doc, { attachments: anexos });
   return { para: para };
 }
 /** Todo dia 1º manda o relatório do mês que terminou */
@@ -1450,6 +1466,20 @@ function comandoTelegram_(u) {
     const l = clientesOffline_(24).slice(0, 30);
     return env(l.length ? 'Clientes que caíram nas últimas 24 horas e ainda não voltaram:\n\n' + l.map(c => '🔴 ' + c.nome + ' · ' + c.rb + ' · desde ' + dh_(c.ultimo)).join('\n') : 'Todos os clientes que estavam conectados voltaram. 👍');
   }
+  if (cmd === '/relatorio') {
+    const l = listar_(planilha_().getSheetByName('RBs'));
+    const passado = /passad|anterior/i.test(arg), mm = /(\d{4})-(\d{2})|(\d{1,2})\/(\d{4})/.exec(arg), q = chaveRB_(arg.replace(/passad\w*|anterior|\d{4}-\d{2}|\d{1,2}\/\d{4}/gi, ''));
+    let mes = dh_(Date.now(), 'yyyy-MM'); if (passado) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); mes = dh_(d.getTime(), 'yyyy-MM'); }
+    if (mm) mes = mm[1] ? mm[1] + '-' + mm[2] : mm[4] + '-' + ('0' + mm[3]).slice(-2);
+    const rb = q ? l.find(r => chaveRB_(r.apelido || r.nome) === q) || l.find(r => chaveRB_(r.apelido || r.nome).indexOf(q) >= 0 || chaveRB_(r.nome).indexOf(q) >= 0) : null;
+    if (q && !rb) return env('Não achei a RB "' + arg + '". As RBs são: ' + l.map(r => chaveRB_(r.apelido || r.nome)).join(', '));
+    if (!q && !/geral|todas/i.test(arg)) return env('Mande assim:\n/relatorio ' + (l[0] ? chaveRB_(l[0].apelido || l[0].nome) : 'nome') + '   (mês atual, só dessa RB)\n/relatorio ' + (l[0] ? chaveRB_(l[0].apelido || l[0].nome) : 'nome') + ' passado   (mês passado)\n/relatorio geral   (todas as RBs)\n\nRBs: ' + l.map(r => chaveRB_(r.apelido || r.nome)).join(', '));
+    env('Montando o relatório' + (rb ? ' da ' + (rb.apelido || rb.nome) : ' geral') + '... leva uns segundos.');
+    const r = montarPdf_(mes, ((m.from && (m.from.first_name || m.from.username)) || 'Telegram') + ' (Telegram)', rb ? rb.id : '');
+    const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + prop_('TELEGRAM') + '/sendDocument', { method: 'post', muteHttpExceptions: true, payload: { chat_id: String(m.chat.id), caption: 'Relatório ' + (rb ? 'da ' + r.unid : 'geral') + ', ' + r.titulo + ' (' + r.doc + ')', document: arquivoPdf_(r) } });
+    if (res.getResponseCode() >= 300) env('Não consegui mandar o PDF pelo Telegram. Peça pelo painel ou por e-mail.');
+    return;
+  }
   if (cmd === '/links') return env('Links de internet agora:\n\n' + textoLinks_());
   if (cmd === '/buscar') {
     if (!arg) return env('Mande assim: /buscar impressora   ou   /buscar 10.9.0.25');
@@ -1460,7 +1490,7 @@ function comandoTelegram_(u) {
     const q = cmd === '/ia' ? arg : m.text.trim();
     if (q) { try { const r = perguntarIA_({ pergunta: q }, { tg: true, nome: (m.from && (m.from.first_name || m.from.username)) || 'Telegram' }); return env('🤖 ' + r.resposta + ((r.confirmar || []).length ? '\n\n' + r.confirmar.map(c => 'Para ' + c.texto + ' responda: sim ' + c.cid + '   (ou: não ' + c.cid + ')').join('\n') : '')); } catch (x) { return env('O assistente não respondeu agora: ' + x.message); } }
   }
-  env('Comandos do Monitor das RBs:\n/status  situação de todas as RBs\n/quedas  últimas quedas e avisos\n/buscar texto  procura um aparelho por nome, IP ou MAC\n/cliente nome  mostra se o cliente está online\n/offline  clientes que caíram e não voltaram\n/links  qual link de internet cada RB está usando' + (chaveIA_() ? '\n\nOu escreva qualquer pergunta, que o assistente de IA responde. Ex.: por que a Cotia 2 está lenta?' : ''));
+  env('Comandos do Monitor das RBs:\n/status  situação de todas as RBs\n/quedas  últimas quedas e avisos\n/buscar texto  procura um aparelho por nome, IP ou MAC\n/cliente nome  mostra se o cliente está online\n/offline  clientes que caíram e não voltaram\n/links  qual link de internet cada RB está usando\n/relatorio nome  PDF só daquela RB (ou: /relatorio geral)' + (chaveIA_() ? '\n\nOu escreva qualquer pergunta, que o assistente de IA responde. Ex.: por que a Cotia 2 está lenta?' : ''));
 }
 
 function ligarComandos_() {
@@ -2355,4 +2385,30 @@ function enviosParados_(ss, c, avisos) {
       avisos.push(['🟡 ' + titulo + ': ' + x[2].split(' há ')[0].replace('parou', 'PAROU'), 'A RB está no ar, mas ' + x[2] + '. Enquanto isso, essa parte não está sendo vigiada. ' + x[3], 'meio']);
     });
   });
+}
+
+
+/* ===================== RELATÓRIO: CADA LINK DE INTERNET SEPARADO ===================== */
+function linksRel_(ss, rel, ini, fim, agora) {
+  const a = ss.getSheetByName('Eventos'), n = a.getLastRow() - 1, ev = n > 0 ? a.getRange(2, 1, n, 6).getValues() : [], ate = Math.min(fim, agora), o = [];
+  rel.forEach(r => {
+    const atual = {}; linksDe_(r.id).forEach(l => { atual[l.nome] = l; });
+    const nomes = Object.keys(atual);
+    ev.forEach(l => { const k = String(l[3]).replace(/^'/, ''); if (l[1] === r.id && (l[2] === 'linkcaiu' || l[2] === 'link') && k && nomes.indexOf(k) < 0) nomes.push(k); });
+    nomes.forEach(nome => {
+      let quedas = 0, fora = 0, maior = 0, assumiu = 0;
+      ev.forEach(l => {
+        if (l[1] !== r.id || String(l[3]).replace(/^'/, '') !== nome) return;
+        const t = Number(l[0]);
+        if (l[2] === 'link' && t >= ini && t < fim) assumiu++;
+        if (l[2] !== 'linkcaiu') return;
+        const s0 = Math.max(t, ini), s1 = Math.min(l[5] === '' ? agora : t + l[5] * MIN, ate);
+        if (s1 > s0) { quedas++; fora += s1 - s0; maior = Math.max(maior, s1 - s0); }
+      });
+      const x = atual[nome], tot = Math.max(1, ate - ini);
+      o.push({ rb: r.nome, link: nome, disp: Math.max(0, 100 - fora / tot * 100), quedas: quedas, fora: Math.round(fora / MIN), maior: Math.round(maior / MIN), assumiu: assumiu,
+        agora: !x ? '<span class="s">sem dados</span>' : !x.up ? '<span style="color:#d7303f;font-weight:bold">caído</span>' : x.ativa ? '<span style="color:#0e9f5f;font-weight:bold">em uso</span>' : 'reserva' });
+    });
+  });
+  return o;
 }
