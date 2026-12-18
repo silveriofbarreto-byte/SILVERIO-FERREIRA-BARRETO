@@ -4,6 +4,10 @@
  * 2) Escolha a função "instalar" no topo e clique em Executar.
  * 3) Implantar > Nova implantação > App da Web (acesso: Qualquer pessoa).
  *
+ * NOVO NA VERSÃO 13 (mais rigoroso): RB fora do ar detectada em 1 minuto; internet lenta em 3 minutos;
+ *   lembrete enquanto o problema continua (15, 30 min, 1, 2, 4, 8, 12 e 24 horas); e aviso quando a RB
+ *   está no ar mas parou de mandar o relatório, a lista de clientes ou o registro. Não precisa colar nada de novo na RB.
+ *
  * NOVO NA VERSÃO 12: avisa quando um link de internet cai mesmo com a RB no ar pelo link reserva
  *   (ex.: a Vivo caiu e a RB foi para a fibra), mostra qual link está em uso e acompanha os
  *   clientes PPPoE e Hotspot: quem caiu, quem voltou, queda em massa e cliente instável.
@@ -16,8 +20,9 @@ const SENHA_PAINEL = 'troque-esta-senha';
 // No painel, entre com o usuário admin e essa senha.
 const VERSAO_CODIGO_RB = 12; // sobe sempre que o código colado na RB muda
 const MINUTOS_SEM_CONTATO = 12; // limite para RB com o código antigo (sem o sinal de vida)
-const MINUTOS_SEM_SINAL = 2;    // a RB dá sinal de vida a cada 10 segundos; passou disso, está fora
+const MINUTOS_SEM_SINAL = 1;    // a RB dá sinal de vida a cada 10 segundos; passou disso, está fora
 const ENDERECO_APP = '';        // deixe vazio; só preencha (link que termina em /exec) se o painel pedir
+const LEMBRETES_MIN = [15, 30, 60, 120, 240, 480, 720, 1440]; // quando lembrar de um problema que continua (minutos)
 const DIAS_HISTORICO = 70;      // quantos dias de gráfico ficam guardados
 
 // ===== JÁ VEM PRONTO: cole aqui, rode "instalar" e pronto (pode deixar vazio e fazer pelo painel) =====
@@ -299,13 +304,13 @@ function sinalDeVida_(c, id, d, agora) {
 /** Link lento: em 5 minutos, 70% das medidas com ping alto ou sem resposta -> avisa antes de cair. Volta ao normal com 3 minutos bons. */
 function linkLento_(c, id, hist, agora) {
   const lim = Number(config_().limites.lat) || 150, ruim = h => h.lat === '' || h.lat == null || h.lat > lim;
-  const j5 = hist.filter(h => agora - h.t <= 5 * MIN), j3 = hist.filter(h => agora - h.t <= 3 * MIN), k = 'lento_' + id, on = c.get(k);
-  if (!on && j5.length >= 18 && j5.filter(ruim).length / j5.length >= 0.7) {
+  const j5 = hist.filter(h => agora - h.t <= 3 * MIN), j3 = hist.filter(h => agora - h.t <= 3 * MIN), k = 'lento_' + id, on = c.get(k);
+  if (!on && j5.length >= 12 && j5.filter(ruim).length / j5.length >= 0.7) {
     const bons = j5.filter(h => !ruim(h)).map(h => h.lat), sem = j5.filter(h => h.lat === '' || h.lat == null).length;
     c.put(k, String(agora), 21600);
     const ss = planilha_(), nome = nomes_(ss)[id] || id, det = (sem ? Math.round(sem / j5.length * 100) + '% das medidas sem resposta' : '') + (sem && bons.length ? ', ' : '') + (j5.some(h => h.lat > lim) ? 'ping chegando a ' + Math.max(...j5.map(h => Number(h.lat) || 0)) + ' ms' : '');
-    novoEvento_(ss.getSheetByName('Eventos'), agora, id, 'lento', 'internet', 'Link lento há 5 minutos: ' + det, '');
-    avisar_([['🐢 ' + nome + ': internet LENTA', 'Há 5 minutos: ' + det + '. Pode cair a qualquer momento. Veja na tela da RB ou peça à IA: "teste a ' + nome + '".', 'mau']]);
+    novoEvento_(ss.getSheetByName('Eventos'), agora, id, 'lento', 'internet', 'Link lento há 3 minutos: ' + det, '');
+    avisar_([['🐢 ' + nome + ': internet LENTA', 'Há 3 minutos: ' + det + '. Pode cair a qualquer momento. Veja na tela da RB ou peça à IA: "teste a ' + nome + '".', 'mau']]);
   } else if (on && j3.length >= 12 && j3.filter(h => !ruim(h)).length / j3.length >= 0.8) {
     c.remove(k);
     const ss = planilha_(), nome = nomes_(ss)[id] || id;
@@ -667,6 +672,7 @@ function contato_(r, sinal, agora) {
 /** Roda a cada minuto. Se todas deram sinal, termina sem nem abrir a planilha. */
 function verificarQuedas() {
   try { rodarConsertos_(); limparFila_(); } catch (x) { console.error('Ordens: ' + x.message); }
+  try { vigiaRigorosa_(); } catch (x) { console.error('Vigia: ' + x.message); }
   const paraGer = [];
   const c = CacheService.getScriptCache(), m = mapa_(c), agora = Date.now();
   if (m) {
@@ -2308,4 +2314,45 @@ function clientesOffline_(horas) {
   const ss = planilha_(), o = [], de = Date.now() - horas * 60 * MIN;
   listar_(ss.getSheetByName('RBs')).forEach(r => lerClientes_(ss, r.id).forEach(x => { if (!x.online && x.ultimo >= de) o.push(Object.assign(x, { rb: r.apelido || r.nome })); }));
   return o.sort((a, b) => b.ultimo - a.ultimo);
+}
+
+
+/* ===================== VIGIA RIGOROSA (a cada 5 minutos) ===================== */
+function vigiaRigorosa_() {
+  const c = CacheService.getScriptCache(); if (c.get('vigia_t')) return; c.put('vigia_t', '1', 280);
+  const ss = planilha_(), avisos = [];
+  lembretes_(ss, c, avisos);
+  enviosParados_(ss, c, avisos);
+  avisar_(avisos);
+}
+/** Problema que continua aberto: lembra em 15 e 30 minutos, 1, 2, 4, 8, 12 e 24 horas */
+function lembretes_(ss, c, avisos) {
+  const a = ss.getSheetByName('Eventos'), ult = a.getLastRow(); if (ult < 2) return;
+  const ini = Math.max(2, ult - 1999), v = a.getRange(ini, 1, ult - ini + 1, 6).getValues(), nomes = nomes_(ss), agora = Date.now();
+  const N = { queda: ['🔴', 'continua FORA DO AR'], linkcaiu: ['🔴', 'continua caído'], tunel: ['🔴', 'continua caído'], equip: ['🔴', 'continua parado'], lento: ['🐢', 'internet continua lenta'], limite: ['🟡', 'continua acima do limite'] };
+  v.forEach(l => {
+    const t = N[l[2]]; if (!t || l[5] !== '' || !nomes[l[1]]) return;
+    const min = Math.floor((agora - Number(l[0])) / MIN); if (min < LEMBRETES_MIN[0] || min > LEMBRETES_MIN[LEMBRETES_MIN.length - 1] + 60) return;
+    const k = 'lem_' + hs_(String(l[0]) + l[1] + l[2] + l[3]), feito = Number(c.get(k) || 0), marco = LEMBRETES_MIN.filter(m => m <= min).pop();
+    c.put(k, String(Math.max(feito, marco)), 21600); // renova sempre, para não repetir o mesmo lembrete
+    if (marco <= feito) return;
+    const alvo = String(l[3]).replace(/^'/, ''), quem = l[2] === 'queda' ? '' : (l[2] === 'tunel' ? 'túnel ' : l[2] === 'linkcaiu' ? 'link ' : '') + alvo + ' ';
+    avisos.push([t[0] + ' ' + nomes[l[1]] + ': ' + quem + t[1] + ' há ' + dur_(min), String(l[4]).replace(/^'/, '') + (l[2] === 'queda' ? (/[.!]$/.test(String(l[4])) ? '' : '.') + ' Ninguém resolveu ainda: verifique energia, nobreak e o link da unidade.' : ''), 'mau']);
+  });
+}
+/** A RB está no ar (sinal de 10 s chegando), mas uma das outras partes parou de chegar */
+function enviosParados_(ss, c, avisos) {
+  const agora = Date.now();
+  listar_(ss.getSheetByName('RBs')).forEach(r => {
+    if (agora - (Number(c.get('v_' + r.id)) || 0) > MINUTOS_SEM_SINAL * MIN) return; // fora do ar: já tem aviso próprio
+    const titulo = r.apelido || r.nome, cliT = Number(c.get('cliT_' + r.id) || 0), lt = Number(c.get('lt_' + r.id) || 0);
+    [['rel', r.ultimo && agora - r.ultimo > 15 * MIN, 'parou de mandar o relatório completo (CPU, portas, aparelhos) há ' + dur_((agora - r.ultimo) / MIN), 'Na RB, rode: /system script run monitor-rb   e veja se aparece erro. Se não resolver, cole o código de Adicionar RB de novo.'],
+     ['cli', cliT && agora - cliT > 15 * MIN, 'parou de mandar a lista de clientes há ' + dur_((agora - cliT) / MIN), 'Na RB, rode: /system script run monitor-rb'],
+     ['log', lt && agora - lt > 10 * MIN, 'parou de mandar o registro (log) há ' + dur_((agora - lt) / MIN), 'Na RB, rode: /system script run monitor-log']].forEach(x => {
+      const k = 'parou_' + x[0] + '_' + r.id;
+      if (!x[1]) { c.remove(k); return; }
+      if (c.get(k)) return; c.put(k, '1', 21600);
+      avisos.push(['🟡 ' + titulo + ': ' + x[2].split(' há ')[0].replace('parou', 'PAROU'), 'A RB está no ar, mas ' + x[2] + '. Enquanto isso, essa parte não está sendo vigiada. ' + x[3], 'meio']);
+    });
+  });
 }
