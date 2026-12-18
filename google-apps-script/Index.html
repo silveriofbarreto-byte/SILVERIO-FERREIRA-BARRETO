@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProvedorIA</title>
+<style>
+:root{--bg:#0b1220;--pn:#111a2e;--pn2:#16213a;--bd:#22304d;--tx:#e6edf7;--mt:#8ea0bf;--az:#3b82f6;--vd:#22c55e;--am:#f59e0b;--vm:#ef4444;--rx:#a855f7}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:14px}
+a{color:#60a5fa}button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--pn2);color:var(--tx);padding:7px 12px;border-radius:8px}
+button:hover{border-color:var(--az)}button.pri{background:var(--az);border-color:var(--az);color:#fff}button.ver{background:#7f1d1d;border-color:#991b1b}
+button.pq{padding:4px 8px;font-size:12px}input,select,textarea{font:inherit;background:#0d1628;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}
+label{display:block;color:var(--mt);font-size:12px;margin:8px 0 4px}
+#app{display:flex;min-height:100vh}#menu{width:220px;background:#0d1628;border-right:1px solid var(--bd);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto;flex-shrink:0}
+#menu h1{font-size:18px;margin:4px 8px 16px}#menu h1 b{color:var(--az)}#menu a{display:flex;justify-content:space-between;gap:6px;padding:9px 10px;border-radius:8px;color:var(--tx);text-decoration:none;margin-bottom:2px}
+#menu a.at{background:#1d2b4a}#menu a:hover{background:#16213a}.bdg{background:var(--vm);color:#fff;border-radius:10px;padding:0 7px;font-size:11px;line-height:18px}
+#main{flex:1;padding:18px 22px;min-width:0}.topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.topo h2{margin:0;font-size:20px}.sub{color:var(--mt);font-size:13px}
+.grid{display:grid;gap:12px}.g4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--pn);border:1px solid var(--bd);border-radius:12px;padding:14px}.card h3{margin:0 0 10px;font-size:15px}
+.kpi .n{font-size:26px;font-weight:700;margin-top:4px}.kpi .r{color:var(--mt);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mt);font-size:12px;font-weight:600}
+tr:hover td{background:#0f1930}.tw{overflow:auto}
+.chip{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;border:1px solid var(--bd)}
+.ok{color:var(--vd);border-color:#14532d;background:#052e16}.al{color:var(--am);border-color:#78350f;background:#2a1a05}.er{color:#f87171;border-color:#7f1d1d;background:#2a0a0a}.nt{color:var(--mt)}
+.rb{border-left:4px solid var(--vd)}.rb.off{border-left-color:var(--vm)}.rb.ins{border-left-color:var(--am)}
+.gs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.gs div{background:#0d1628;border-radius:8px;padding:8px}.gs b{display:block;font-size:20px}.gs span{color:var(--mt);font-size:11px}
+.barra{height:6px;background:#0d1628;border-radius:3px;margin-top:4px;overflow:hidden}.barra i{display:block;height:100%}
+.lin{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.vazio{color:var(--mt);padding:10px 0}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9;padding:14px}#modal .card{width:min(640px,100%);max-height:92vh;overflow:auto}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#toast{position:fixed;bottom:18px;right:18px;background:#1e293b;border:1px solid var(--bd);padding:12px 16px;border-radius:10px;display:none;z-index:10;max-width:360px}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding:4px}.msg{padding:10px 12px;border-radius:12px;max-width:80%;white-space:pre-wrap}.msg.eu{align-self:flex-end;background:#1d4ed8}.msg.ele{background:var(--pn2);border:1px solid var(--bd)}
+#login{max-width:380px;margin:12vh auto;padding:0 16px}
+.feed div{padding:6px 0;border-bottom:1px dashed var(--bd);font-size:13px}.feed small{color:var(--mt)}
+@media(max-width:820px){#app{flex-direction:column}#menu{width:auto;height:auto;position:static;display:flex;overflow-x:auto;gap:4px;padding:8px}#menu h1{display:none}#menu{align-items:center}#menu a{white-space:nowrap}#menu .mst{display:none}.g4{grid-template-columns:repeat(2,1fr)}.kpi .n{font-size:20px}#main{padding:12px}.gs{grid-template-columns:repeat(2,1fr)}.f2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login"></div>
+<div id="app" style="display:none">
+  <nav id="menu"></nav>
+  <main id="main"></main>
+</div>
+<div id="modal"><div class="card" id="mc"></div></div>
+<div id="toast"></div>
+<script>
+var MODO = 'escritorio';
+var TK = '', D = null, PAG = 'painel', TIMER = null;
+var $ = function (s) { return document.querySelector(s); };
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function num(v) { if (typeof v === 'number') return v; var s = String(v || '').replace(/[R$\s]/g, ''); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); var n = parseFloat(s); return isNaN(n) ? 0 : n; }
+function brl(v) { return 'R$ ' + num(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function hoje() { var d = new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+function mesAtual() { var d = new Date(); return ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+function toast(t, ms) { var e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(function () { e.style.display = 'none'; }, ms || 3500); }
+function fone(s) { var d = String(s || '').replace(/\D/g, ''); return d ? (d.indexOf('55') === 0 && d.length > 11 ? d : '55' + d) : ''; }
+function wa(tel, txt) { return 'https://wa.me/' + fone(tel) + '?text=' + encodeURIComponent(txt); }
+
+/* Chamada ao servidor (Apps Script). */
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (ok, falha) {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+      var m = (e && e.message) || String(e);
+      if (m.indexOf('SESSAO_EXPIRADA') >= 0) { sairLocal(); toast('Sua sessão expirou. Entre de novo.'); }
+      falha(new Error(m.replace(/^Error:\s*/, '')));
+    })[fn].apply(null, args);
+  });
+}
+function apiT(fn) { var a = Array.prototype.slice.call(arguments, 1); return api.apply(null, [fn, TK].concat(a)); }
+
+/* ---------------- Login ---------------- */
+function telaLogin() {
+  $('#login').style.maxWidth = ''; $('#login').style.margin = '';
+  $('#app').style.display = 'none'; $('#login').style.display = 'block';
+  $('#login').innerHTML = '<div class="card"><h2 style="margin-top:0">⚡ Provedor<b style="color:var(--az)">IA</b></h2><div class="vazio">Carregando…</div></div>';
+  api('situacaoAcesso').then(function (s) {
+    var criar = !s.temSenha;
+    $('#login').innerHTML = '<div class="card"><h2 style="margin-top:0">⚡ Provedor<b style="color:var(--az)">IA</b></h2><div class="sub">' + esc(s.nome) + '</div>' +
+      (criar ? '<p>Primeiro acesso: crie a senha do sistema (mínimo 6 caracteres).</p>' : '') +
+      '<label>Senha</label><input type="password" id="sn" autofocus>' + (criar ? '<label>Repita a senha</label><input type="password" id="sn2">' : '') +
+      '<div style="margin-top:14px"><button class="pri" id="be">' + (criar ? 'Criar senha e entrar' : 'Entrar') + '</button></div><div id="le" style="color:#f87171;margin-top:10px"></div>' + (criar ? '' : '<div style="margin-top:16px"><a href="javascript:void 0" onclick="appTecnico()">🧑‍🔧 Sou técnico — abrir o app do técnico</a></div>') + '</div>';
+    function vai() {
+      var p = $('#sn').value; $('#le').textContent = '';
+      if (criar && p !== $('#sn2').value) { $('#le').textContent = 'As senhas não são iguais.'; return; }
+      $('#be').disabled = true; $('#be').textContent = 'Entrando…';
+      api(criar ? 'criarSenha' : 'entrar', p).then(function (r) { TK = r.token; try { sessionStorage.setItem('ptk', TK); } catch (e) {} iniciar(); })
+        .catch(function (e) { $('#le').textContent = e.message; $('#be').disabled = false; $('#be').textContent = criar ? 'Criar senha e entrar' : 'Entrar'; });
+    }
+    $('#be').onclick = vai; $('#login').onkeydown = function (e) { if (e.key === 'Enter') vai(); };
+  }).catch(function (e) { $('#login').innerHTML = '<div class="card">Não consegui falar com o sistema: ' + esc(e.message) + '<br><br><button onclick="location.reload()">Tentar de novo</button></div>'; });
+}
+function sairLocal() { TK = ''; try { sessionStorage.removeItem('ptk'); } catch (e) {} clearInterval(TIMER); telaLogin(); }
+function sair() { api('sair', TK).finally(sairLocal); }
+
+/* ---------------- Carregamento ---------------- */
+function iniciar() {
+  $('#login').style.display = 'none'; $('#app').style.display = 'flex';
+  $('#main').innerHTML = '<div class="vazio">Carregando dados da planilha…</div>';
+  recarregar().then(function () { ir(location.hash.slice(1) || 'painel'); });
+  clearInterval(TIMER); TIMER = setInterval(function () { if (!$('#modal').style.display || $('#modal').style.display === 'none') recarregar().then(function () { desenhar(true); }); }, 120000);
+}
+var ULT = 0;
+function recarregar() { return apiT('carregarTudo').then(function (d) { D = d; ULT = Date.now(); menu(); }).catch(function (e) { toast('Erro: ' + e.message, 6000); }); }
+
+var PAGS = [
+  ['painel', '📊 Painel'], ['rede', '📡 Rede / RBs'], ['incidentes', '🚨 Incidentes'], ['assistente', '🤖 Assistente'],
+  ['clientes', '👥 Clientes'], ['faturas', '💰 Financeiro'], ['os', '🛠️ Ordens de serviço'], ['estoque', '📦 Estoque'],
+  ['comunicacao', '📣 Comunicação'], ['copiloto', '💬 Copiloto IA'], ['config', '⚙️ Configurações']
+];
+function menu() {
+  var inc = D.incidentes.filter(function (i) { return i['Status'] === 'Aberto'; }).length;
+  var off = D.rbs.filter(function (r) { return r['Status'] && r['Status'] !== 'Online'; }).length;
+  var osa = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; }).length;
+  var b = { incidentes: inc, rede: off, os: osa, estoque: (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; }).length + (D.compras || []).filter(function (c) { return c['Situação'] === 'A conferir'; }).length + (D.alertasEstoque || []).filter(function (a) { return a.nivel === 'er'; }).length };
+  $('#menu').innerHTML = '<h1>⚡ Provedor<b>IA</b></h1>' + PAGS.map(function (p) {
+    return '<a href="#' + p[0] + '" class="' + (PAG === p[0] ? 'at' : '') + '">' + p[1] + (b[p[0]] ? '<span class="bdg">' + b[p[0]] + '</span>' : '') + '</a>';
+  }).join('') + '<div style="margin-top:18px;padding:0 8px" class="sub mst">' + esc(D.nome) + '<br>' + (D.automacao ? '🟢 Vigia 24h ligado' : '🟡 Vigia 24h desligado') + '<br>' + (D.ia ? '🟢 IA ligada' : '⚪ IA em modo regras') + '<br><br><button class="pq" onclick="sair()">Sair</button></div>';
+}
+window.onhashchange = function () { ir(location.hash.slice(1)); };
+function ir(p) { if (!D) return; PAG = PAGS.some(function (x) { return x[0] === p; }) ? p : 'painel'; menu(); desenhar(); if (Date.now() - ULT > 15000) recarregar().then(function () { desenhar(true); }); }
+function desenhar(silencioso) { if (!D) return; var y = window.scrollY; PAGINAS[PAG](); if (silencioso) window.scrollTo(0, y); }
+function topo(t, s, botoes) { return '<div class="topo"><div><h2>' + t + '</h2><div class="sub">' + (s || '') + '</div></div><div class="lin">' + (botoes || '') + '</div></div>'; }
+function chipStatus(s) {
+  var m = { 'Online': 'ok', 'Ativo': 'ok', 'Paga': 'ok', 'Concluída': 'ok', 'Resolvido': 'ok', 'OK': 'ok', 'A vencer': 'nt', 'Aberta': 'al', 'Em andamento': 'al', 'Instável': 'al', 'Comprar': 'al', 'Baixo': 'ok', 'Médio': 'al',
+    'Fora do ar': 'er', 'Offline': 'er', 'Vencida': 'er', 'Bloqueado': 'er', 'Aberto': 'er', 'Alto': 'er', 'Crítica': 'er', 'Alta': 'al', 'Urgente': 'er', 'Cancelado': 'nt', 'Cancelada': 'nt', 'Média': 'al' };
+  return '<span class="chip ' + (m[s] || 'nt') + '">' + esc(s || '—') + '</span>';
+}
+function tabela(cols, linhas, vazio) {
+  if (!linhas.length) return '<div class="vazio">' + (vazio || 'Nada por aqui.') + '</div>';
+  return '<div class="tw"><table><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr>' +
+    linhas.map(function (l) { return '<tr>' + cols.map(function (c) { return '<td>' + c[1](l) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+}
+function kpi(r, n, s, cor) { return '<div class="card kpi"><div class="r">' + r + '</div><div class="n" style="color:' + (cor || 'inherit') + '">' + n + '</div><div class="sub">' + (s || '') + '</div></div>'; }
+
+/* ---------------- Modal / formulários ---------------- */
+function abrirModal(html) { $('#mc').innerHTML = html; $('#modal').style.display = 'flex'; }
+function fecharModal() { $('#modal').style.display = 'none'; }
+$('#modal').onclick = function (e) { if (e.target.id === 'modal') fecharModal(); };
+function campo(k, rot, v, tipo, ops) {
+  var id = 'f_' + btoa(unescape(encodeURIComponent(k))).replace(/[^a-zA-Z0-9]/g, '');
+  var h = '<div><label>' + rot + '</label>';
+  if (ops) h += '<select data-k="' + esc(k) + '" id="' + id + '">' + ops.map(function (o) { return '<option' + (String(o) === String(v) ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+  else if (tipo === 'area') h += '<textarea data-k="' + esc(k) + '" rows="3">' + esc(v) + '</textarea>';
+  else h += '<input data-k="' + esc(k) + '" type="' + (tipo || 'text') + '" value="' + esc(tipo === 'date' ? paraISO(v) : v) + '">';
+  return h + '</div>';
+}
+function paraISO(v) { var m = String(v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : (v || ''); }
+function lerForm() { var o = {}; document.querySelectorAll('#mc [data-k]').forEach(function (e) { o[e.getAttribute('data-k')] = e.value; }); return o; }
+function formulario(titulo, campos, salvar, extra) {
+  abrirModal('<h3>' + titulo + '</h3><div class="f2">' + campos.join('') + '</div>' + (extra || '') +
+    '<div class="lin" style="margin-top:16px"><button class="pri" id="bs">Salvar</button><button onclick="fecharModal()">Cancelar</button></div>');
+  $('#bs').onclick = function () {
+    $('#bs').disabled = true; $('#bs').textContent = 'Salvando…';
+    Promise.resolve(salvar(lerForm())).then(function (m) { fecharModal(); toast(typeof m === 'string' ? m : 'Salvo na planilha.'); return recarregar(); }).then(function () { desenhar(); })
+      .catch(function (e) { toast('Erro: ' + e.message, 6000); $('#bs').disabled = false; $('#bs').textContent = 'Salvar'; });
+  };
+}
+function acao(p, msg) { toast('Aguarde…', 20000); return p.then(function (m) { toast(typeof m === 'string' ? m : (msg || 'Feito.')); return recarregar(); }).then(function () { desenhar(); }).catch(function (e) { toast('Erro: ' + e.message, 7000); }); }
+function confirmar(t) { return window.confirm(t); }
+
+/* ---------------- Mini gráfico SVG ---------------- */
+function grafico(pts, campos, alt) {
+  alt = alt || 140; var W = 600;
+  if (pts.length < 2) return '<div class="vazio">Ainda poucas leituras para o gráfico (o vigia lê a cada 5 minutos).</div>';
+  var max = 1; campos.forEach(function (c) { pts.forEach(function (p) { max = Math.max(max, num(p[c[0]])); }); });
+  var sx = function (i) { return 30 + i * (W - 40) / (pts.length - 1); }, sy = function (v) { return alt - 18 - num(v) / max * (alt - 30); };
+  var s = '<svg viewBox="0 0 ' + W + ' ' + alt + '" style="width:100%;height:' + alt + 'px">';
+  [0, .5, 1].forEach(function (f) { var y = sy(max * f); s += '<line x1="30" x2="' + (W - 10) + '" y1="' + y + '" y2="' + y + '" stroke="#22304d"/><text x="2" y="' + (y + 4) + '" fill="#8ea0bf" font-size="10">' + Math.round(max * f) + '</text>'; });
+  campos.forEach(function (c) { s += '<polyline fill="none" stroke="' + c[1] + '" stroke-width="2" points="' + pts.map(function (p, i) { return sx(i) + ',' + sy(p[c[0]]); }).join(' ') + '"/>'; });
+  s += '<text x="30" y="' + (alt - 3) + '" fill="#8ea0bf" font-size="10">' + esc(pts[0].t) + '</text><text x="' + (W - 10) + '" y="' + (alt - 3) + '" fill="#8ea0bf" font-size="10" text-anchor="end">' + esc(pts[pts.length - 1].t) + '</text>';
+  return s + '</svg><div class="lin sub">' + campos.map(function (c) { return '<span style="color:' + c[1] + '">■ ' + c[2] + '</span>'; }).join('') + '</div>';
+}
+
+/* ================= Páginas ================= */
+var PAGINAS = {};
+
+PAGINAS.painel = function () {
+  var cli = D.clientes, at = cli.filter(function (c) { return c['Status'] === 'Ativo'; });
+  var mrr = at.reduce(function (a, c) { return a + num(c['Valor do plano (R$)']); }, 0);
+  var venc = D.faturas.filter(function (f) { return f['Situação'] === 'Vencida'; });
+  var mes = mesAtual();
+  var recebido = D.faturas.filter(function (f) { return f['Mês do pagamento'] === mes; }).reduce(function (a, f) { return a + num(f['Valor pago (R$)']); }, 0);
+  var desp = D.despesas.filter(function (d) { return d['Mês'] === mes && d['Situação'] === 'Paga'; }).reduce(function (a, d) { return a + num(d['Valor (R$)']); }, 0);
+  var incAb = D.incidentes.filter(function (i) { return i['Status'] === 'Aberto'; });
+  var osAb = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; });
+  var ppp = D.rbs.reduce(function (a, r) { return a + num(r['Clientes PPPoE']); }, 0);
+  var rbOn = D.rbs.filter(function (r) { return r['Status'] === 'Online'; }).length;
+  var atencao = [];
+  incAb.forEach(function (i) { atencao.push('🚨 <b>' + esc(i['RB']) + '</b>: ' + esc(i['Tipo']) + ' — ' + esc(i['Descrição'])); });
+  D.rbs.filter(function (r) { return r['Status'] && r['Status'] !== 'Online'; }).forEach(function (r) { atencao.push('📡 RB <b>' + esc(r['Nome']) + '</b> está ' + esc(r['Status'])); });
+  if (venc.length) atencao.push('💰 ' + venc.length + ' faturas vencidas (' + brl(venc.reduce(function (a, f) { return a + num(f['Valor (R$)']); }, 0)) + ') — <a href="#faturas">cobrar</a>');
+  D.estoque.filter(function (e) { return num(e['Comprar (quantidade sugerida)']) > 0; }).forEach(function (e) { atencao.push('📦 Comprar ' + esc(e['Comprar (quantidade sugerida)']) + ' ' + esc(e['Unidade']) + ' de <b>' + esc(e['Produto']) + '</b> (saldo ' + esc(e['Saldo atual']) + ')'); });
+  var risco = cli.filter(function (c) { return c['Risco de perder o cliente'] === 'Alto' && c['Status'] !== 'Cancelado'; });
+  if (risco.length) atencao.push('⚠️ ' + risco.length + ' clientes com risco alto de cancelar — <a href="#clientes">ver</a>');
+  if (osAb.length) atencao.push('🛠️ ' + osAb.length + ' ordens de serviço em aberto');
+  (D.alertasEstoque || []).forEach(function (a) { atencao.push((a.nivel === 'er' ? '🚫 ' : '📦 ') + esc(a.texto) + ' — <a href="#estoque">estoque</a>'); });
+  var pedPend = (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; }).length;
+  if (pedPend) atencao.push('📥 ' + pedPend + ' pedidos de material dos técnicos esperando — <a href="#estoque" onclick="EST_ABA=\'pedidos\'">ver</a>');
+  $('#main').innerHTML = topo('Painel', esc(D.nome) + ' · atualizado ' + esc(D.agora), '<button onclick="acao(Promise.resolve(),\'Atualizado\')">🔄 Atualizar</button>') +
+    '<div class="grid g4">' + kpi('Clientes ativos', at.length, cli.length + ' cadastrados') + kpi('Receita mensal', brl(mrr), 'planos ativos') +
+    kpi('Recebido no mês', brl(recebido), 'despesas pagas ' + brl(desp)) + kpi('Em atraso', brl(venc.reduce(function (a, f) { return a + num(f['Valor (R$)']); }, 0)), venc.length + ' faturas', venc.length ? 'var(--vm)' : '') +
+    kpi('Clientes conectados', ppp, 'PPPoE nas RBs') + kpi('RBs online', rbOn + '/' + D.rbs.length, D.automacao ? 'vigiadas a cada 5 min' : 'vigia desligado', rbOn < D.rbs.length ? 'var(--vm)' : 'var(--vd)') +
+    kpi('Incidentes abertos', incAb.length, '', incAb.length ? 'var(--vm)' : 'var(--vd)') + kpi('OS em aberto', osAb.length, '') + '</div>' +
+    '<div class="grid g2" style="margin-top:12px"><div class="card"><h3>O que precisa de atenção agora</h3>' + (atencao.length ? '<div class="feed">' + atencao.map(function (a) { return '<div>' + a + '</div>'; }).join('') + '</div>' : '<div class="vazio">Tudo tranquilo 🎉</div>') + '</div>' +
+    '<div class="card"><h3>Rede</h3>' + D.rbs.map(function (r) { return '<div class="lin" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--bd)"><span><b>' + esc(r['Nome']) + '</b> <span class="sub">' + esc(r['Local / POP']) + '</span></span><span>' + chipStatus(r['Status'] || 'Sem leitura') + ' <span class="sub">CPU ' + esc(r['CPU %']) + '% · ' + esc(r['Clientes PPPoE']) + ' clientes</span></span></div>'; }).join('') + '<div style="margin-top:10px"><a href="#rede">Abrir monitoramento →</a></div></div></div>';
+};
+
+/* ---------- Rede / RBs ---------- */
+PAGINAS.rede = function () {
+  var bt = '<button class="pri" onclick="formRB()">+ Cadastrar RB</button>' + (D.automacao ? '' : '<button onclick="ligarVigia()">▶️ Ligar vigia 24h</button>');
+  $('#main').innerHTML = topo('Monitoramento das RBs', 'RouterOS 7 pela API REST. ' + (D.automacao ? 'O vigia lê todas as RBs a cada 5 minutos, mesmo com o site fechado.' : '<b style="color:var(--am)">O vigia automático está desligado.</b>'), bt) +
+    (D.rbs.length ? '<div class="grid g2">' + D.rbs.map(cartaoRB).join('') + '</div>' : '<div class="card vazio">Nenhuma RB cadastrada.</div>') +
+    '<div class="card" style="margin-top:12px"><h3>Outros equipamentos (OLTs, switches, rádios)</h3>' + tabela([
+      ['Nome', function (e) { return '<b>' + esc(e['Nome']) + '</b><div class="sub">' + esc(e['Tipo']) + ' ' + esc(e['Fabricante']) + ' ' + esc(e['Modelo']) + '</div>'; }],
+      ['IP', function (e) { return esc(e['IP de gerência']); }], ['Local', function (e) { return esc(e['Local / POP']); }],
+      ['Status', function (e) { return chipStatus(e['Status']); }], ['Clientes', function (e) { return esc(e['Clientes ligados']); }],
+      ['', function (e) { return '<button class="pq" onclick="formEquip(' + e._linha + ')">Editar</button>'; }]
+    ], D.equipamentos) + '<div style="margin-top:8px"><button class="pq" onclick="formEquip()">+ Equipamento</button></div></div>';
+};
+function cartaoRB(r) {
+  var st = r['Status'] || 'Sem leitura', cls = st === 'Online' ? '' : st === 'Instável' ? 'ins' : 'off';
+  var cor = function (v, a, b) { v = num(v); return v >= b ? 'var(--vm)' : v >= a ? 'var(--am)' : 'var(--vd)'; };
+  var demo = String(r['Endereço (IP ou DNS)']) === 'demo';
+  var ifs = (r._ifs || []).map(function (i) { return '<span class="chip ' + (i.desligada ? 'nt' : i.ativa ? 'ok' : 'er') + '" title="' + esc(i.comentario) + '">' + esc(i.nome) + '</span>'; }).join(' ');
+  return '<div class="card rb ' + cls + '"><div class="lin" style="justify-content:space-between"><div><b style="font-size:16px">' + esc(r['Nome']) + '</b><div class="sub">' + esc(r['Placa']) + ' · ' + esc(demo ? 'demonstração' : r['Endereço (IP ou DNS)']) + ' · ' + esc(r['Local / POP']) + '</div></div>' + chipStatus(st) + '</div>' +
+    '<div class="gs"><div><span>CPU</span><b style="color:' + cor(r['CPU %'], 70, 90) + '">' + esc(r['CPU %'] === '' ? '—' : r['CPU %'] + '%') + '</b><div class="barra"><i style="width:' + num(r['CPU %']) + '%;background:' + cor(r['CPU %'], 70, 90) + '"></i></div></div>' +
+    '<div><span>Memória</span><b style="color:' + cor(r['Memória %'], 80, 92) + '">' + esc(r['Memória %'] === '' ? '—' : r['Memória %'] + '%') + '</b><div class="barra"><i style="width:' + num(r['Memória %']) + '%;background:' + cor(r['Memória %'], 80, 92) + '"></i></div></div>' +
+    '<div><span>Temperatura</span><b style="color:' + cor(r['Temperatura'], 60, 70) + '">' + esc(r['Temperatura'] === '' ? '—' : r['Temperatura'] + '°C') + '</b></div>' +
+    '<div><span>Clientes PPPoE</span><b>' + esc(r['Clientes PPPoE'] === '' ? '—' : r['Clientes PPPoE']) + '</b></div></div>' +
+    '<div class="sub">Ligada há ' + esc(r['Ligada há'] || '—') + ' · RouterOS ' + esc(r['Versão'] || '—') + ' · leitura ' + esc(r['Última leitura'] || 'nunca') + '</div>' +
+    (r['Erro'] ? '<div style="color:#f87171;margin-top:6px">⚠️ ' + esc(r['Erro']) + '</div>' : '') +
+    (ifs ? '<div style="margin-top:8px">' + ifs + '</div>' : '') +
+    '<div class="lin" style="margin-top:10px"><button class="pq" onclick="lerRB(\'' + esc(r['Nome']) + '\')">🔄 Ler agora</button><button class="pq" onclick="historicoRB(\'' + esc(r['Nome']) + '\')">📈 Histórico</button><button class="pq" onclick="pingRB(\'' + esc(r['Nome']) + '\')">📶 Ping pela RB</button><button class="pq" onclick="formRB(' + r._linha + ')">Editar</button></div></div>';
+}
+function rbPorLinha(l) { return D.rbs.filter(function (r) { return r._linha === l; })[0] || {}; }
+function formRB(l) {
+  var r = l ? rbPorLinha(l) : { 'HTTPS': 'Sim', 'Porta': '' };
+  formulario(l ? 'Editar RB' : 'Cadastrar RB', [campo('Nome', 'Nome (ex.: BNG Centro)', r['Nome']), campo('Endereço (IP ou DNS)', 'IP público ou DNS da RB', r['Endereço (IP ou DNS)']),
+    campo('Porta', 'Porta do www-ssl (vazio = 443)', r['Porta']), campo('HTTPS', 'Usar HTTPS', r['HTTPS'] || 'Sim', null, ['Sim', 'Não']),
+    campo('Usuário', 'Usuário da RB', r['Usuário']), campo('_senha', l ? 'Senha (deixe vazio para manter)' : 'Senha', '', 'password'), campo('Local / POP', 'Local / POP', r['Local / POP'])],
+    function (o) { var s = o._senha; delete o._senha; return apiT('salvarRB', l || null, o, s).then(function () { return 'RB salva. Clique em "Ler agora" para testar.'; }); },
+    '<div class="sub" style="margin-top:10px">A senha fica guardada só no Google (não vai para a planilha). Na RB: <code>/ip service enable www-ssl</code> e um usuário do grupo <code>read,api,rest-api</code>' +
+    ' (+<code>write</code> para bloquear/reconectar). Use <b>demo</b> no endereço para ver dados de exemplo.' + (l ? '<div style="margin-top:10px"><button class="pq ver" onclick="if(confirmar(\'Apagar esta RB?\'))acao(apiT(\'apagarLinha\',\'RBs\',' + l + ')).then(fecharModal)">Apagar RB</button></div>' : '') + '</div>');
+}
+function lerRB(n) { acao(apiT('lerRBAgora', n).then(function (r) { return r.ok ? 'Leitura feita: CPU ' + r.coleta.cpu + '%, ' + r.coleta.pppoe + ' clientes conectados.' : 'Não consegui ler: ' + r.erro; })); }
+function ligarVigia() { acao(apiT('ligarAutomacoes')); }
+function historicoRB(n) {
+  abrirModal('<h3>📈 ' + esc(n) + ' — últimas 24h</h3><div id="hg" class="vazio">Carregando…</div><div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
+  apiT('leiturasDaRB', n).then(function (p) { p = p.filter(function (x) { return x.st === 'Online'; }); $('#hg').innerHTML = '<b>Clientes conectados</b>' + grafico(p, [['ppp', '#3b82f6', 'PPPoE']]) + '<b>CPU, memória e temperatura</b>' + grafico(p, [['cpu', '#22c55e', 'CPU %'], ['mem', '#a855f7', 'Memória %'], ['temp', '#f59e0b', 'Temp °C']]); })
+    .catch(function (e) { $('#hg').textContent = e.message; });
+}
+function pingRB(n) {
+  abrirModal('<h3>📶 Ping a partir de ' + esc(n) + '</h3><label>Endereço (IP do cliente, da OLT, 8.8.8.8…)</label><input id="pa" value="8.8.8.8"><div id="pr" style="margin-top:10px"></div><div class="lin" style="margin-top:12px"><button class="pri" id="pb">Pingar</button><button onclick="fecharModal()">Fechar</button></div>');
+  $('#pb').onclick = function () { $('#pr').textContent = 'Pingando…'; apiT('pingPelaRB', n, $('#pa').value).then(function (r) { $('#pr').innerHTML = (r.recebidos ? '✅' : '❌') + ' ' + r.recebidos + ' de ' + r.enviados + ' respostas · perda ' + esc(r.perda) + '% · média ' + esc(r.media || '—'); }).catch(function (e) { $('#pr').textContent = e.message; }); };
+}
+function formEquip(l) {
+  var e = l ? D.equipamentos.filter(function (x) { return x._linha === l; })[0] : {};
+  formulario(l ? 'Editar equipamento' : 'Novo equipamento', [campo('Nome', 'Nome', e['Nome']), campo('Tipo', 'Tipo', e['Tipo'] || 'OLT', null, ['OLT', 'Switch', 'Rádio', 'Roteador', 'Servidor', 'Outro']),
+    campo('Fabricante', 'Fabricante', e['Fabricante']), campo('Modelo', 'Modelo', e['Modelo']), campo('IP de gerência', 'IP de gerência', e['IP de gerência']), campo('Local / POP', 'Local / POP', e['Local / POP']),
+    campo('Status', 'Status', e['Status'] || 'Online', null, ['Online', 'Instável', 'Offline', 'Manutenção']), campo('Observações', 'Observações', e['Observações'])],
+    function (o) { o['Última verificação'] = hoje(); return apiT('salvarLinha', 'Equipamentos', l || null, o); });
+}
+
+/* ---------- Incidentes ---------- */
+PAGINAS.incidentes = function () {
+  var l = D.incidentes.slice().reverse();
+  var ab = l.filter(function (i) { return i['Status'] === 'Aberto'; });
+  $('#main').innerHTML = topo('Incidentes de rede', 'Abertos e resolvidos sozinhos pelo vigia. Você recebe o aviso no e-mail/Telegram.') +
+    '<div class="card"><h3>Abertos (' + ab.length + ')</h3>' + tabInc(ab, true) + '</div><div class="card" style="margin-top:12px"><h3>Histórico</h3>' + tabInc(l.filter(function (i) { return i['Status'] !== 'Aberto'; }).slice(0, 60)) + '</div>';
+};
+function tabInc(l, acoes) {
+  return tabela([['Quando', function (i) { return esc(i['Data']); }], ['RB', function (i) { return '<b>' + esc(i['RB']) + '</b>'; }], ['Problema', function (i) { return chipStatus(i['Gravidade']) + ' <b>' + esc(i['Tipo']) + '</b><div>' + esc(i['Descrição']) + '</div><div class="sub">💡 ' + esc(i['O que fazer']) + '</div>'; }],
+    ['Situação', function (i) { return chipStatus(i['Status']) + (i['Resolvido em'] ? '<div class="sub">' + esc(i['Resolvido em']) + '</div>' : '') + (i['OS aberta'] ? '<div class="sub">OS aberta</div>' : ''); }],
+    ['', function (i) { return acoes ? '<button class="pq" onclick="acao(apiT(\'resolverIncidente\',' + i._linha + '),\'Marcado como resolvido\')">Resolvido</button>' : ''; }]], l, acoes ? 'Nenhum incidente aberto. Rede tranquila 🎉' : 'Sem histórico ainda.');
+}
+
+/* ---------- Assistente ---------- */
+PAGINAS.assistente = function () {
+  var hoje_ = hoje();
+  var incHoje = D.incidentes.filter(function (i) { return String(i['Data']).indexOf(hoje_) === 0; }).length;
+  var atHoje = D.atendimentos.filter(function (a) { return String(a['Data']).indexOf(hoje_) === 0; }).length;
+  var acHoje = D.registro.filter(function (a) { return String(a['Data']).indexOf(hoje_) === 0; }).length;
+  $('#main').innerHTML = topo('🤖 Assistente virtual', 'Trabalha 24 horas: vigia as RBs, abre incidentes e OS, avisa você e atende os clientes no WhatsApp.', '<button onclick="simulador()">💬 Testar atendimento</button><button onclick="ir(\'config\');location.hash=\'config\'">⚙️ Configurar</button>') +
+    '<div class="card lin" style="margin-bottom:12px">' + (D.automacao ? '<span class="chip ok">Vigia 24h ligado</span>' : '<span class="chip al">Vigia 24h desligado</span> <button class="pq" onclick="ligarVigia()">Ligar agora</button>') + (D.ia ? '<span class="chip ok">IA ligada</span>' : '<span class="chip al">IA em modo regras (sem chave)</span>') + '</div>' +
+    '<div class="grid g4">' + kpi('Incidentes hoje', incHoje) + kpi('Atendimentos hoje', atHoje) + kpi('Ações do assistente hoje', acHoje) + kpi('RBs vigiadas', D.rbs.length) + '</div>' +
+    '<div class="grid g2" style="margin-top:12px"><div class="card"><h3>📝 O que o assistente fez</h3><div class="feed">' + (D.registro.slice().reverse().slice(0, 30).map(function (r) { return '<div><small>' + esc(r['Data']) + '</small> <b>' + esc(r['Ação']) + '</b> — ' + esc(r['Detalhe']) + '</div>'; }).join('') || '<div class="vazio">Nada ainda.</div>') + '</div></div>' +
+    '<div class="card"><h3>💬 Atendimentos no WhatsApp</h3>' + tabela([['Quando', function (a) { return esc(a['Data']); }], ['Cliente', function (a) { return '<b>' + esc(a['Cliente'] || a['Telefone']) + '</b>'; }], ['Conversa', function (a) { return '<div>👤 ' + esc(a['Mensagem do cliente']) + '</div><div class="sub">🤖 ' + esc(String(a['Resposta']).slice(0, 160)) + '</div>'; }]], D.atendimentos.slice().reverse().slice(0, 30), 'Nenhum atendimento ainda.') + '</div></div>';
+};
+function simulador() {
+  var ops = D.clientes.filter(function (c) { return c['WhatsApp']; }).map(function (c) { return '<option value="' + esc(c['WhatsApp']) + '">' + esc(c['Nome']) + ' — ' + esc(c['WhatsApp']) + '</option>'; }).join('');
+  abrirModal('<h3>💬 Testar o atendente virtual</h3><div class="sub">Escreva como se fosse o cliente no WhatsApp. Nada é enviado de verdade.</div><label>Cliente</label><select id="st">' + ops + '<option value="11900000000">Número desconhecido</option></select>' +
+    '<div class="lin" style="margin:10px 0">' + ['Estou sem internet', 'Quero a segunda via do boleto', 'Quero falar com um atendente', 'Oi'].map(function (t) { return '<button class="pq" onclick="$(\'#sm\').value=this.textContent;envSim()">' + t + '</button>'; }).join('') + '</div>' +
+    '<div class="chat" id="sc"></div><div class="lin" style="margin-top:10px;flex-wrap:nowrap"><input id="sm" placeholder="Mensagem do cliente…"><button class="pri" onclick="envSim()">Enviar</button></div><div style="margin-top:10px"><button onclick="fecharModal();recarregar().then(function(){desenhar()})">Fechar</button></div>');
+  $('#sm').onkeydown = function (e) { if (e.key === 'Enter') envSim(); };
+}
+function envSim() {
+  var t = $('#sm').value.trim(); if (!t) return; $('#sm').value = '';
+  $('#sc').insertAdjacentHTML('beforeend', '<div class="msg eu">' + esc(t) + '</div>');
+  apiT('simularAtendimento', $('#st').value, t).then(function (r) { $('#sc').insertAdjacentHTML('beforeend', '<div class="msg ele">' + esc(r) + '</div>'); $('#sc').scrollTop = 1e6; }).catch(function (e) { toast(e.message); });
+}
+
+/* ---------- Clientes ---------- */
+var FILTRO_CLI = '';
+PAGINAS.clientes = function () {
+  var f = FILTRO_CLI.toLowerCase();
+  var l = D.clientes.filter(function (c) { return !f || JSON.stringify(c).toLowerCase().indexOf(f) >= 0; });
+  $('#main').innerHTML = topo('Clientes', D.clientes.length + ' cadastrados', '<input id="bc" placeholder="Buscar nome, CPF, bairro, login…" value="' + esc(FILTRO_CLI) + '" style="width:260px"><button class="pri" onclick="formCliente()">+ Novo cliente</button>') +
+    '<div class="card">' + tabela([
+      ['Cliente', function (c) { return '<b>' + esc(c['Nome']) + '</b><div class="sub">' + esc(c['Bairro']) + ' · ' + esc(c['Login PPPoE']) + '</div>'; }],
+      ['Plano', function (c) { return esc(c['Plano']) + '<div class="sub">' + esc(c['Valor do plano (R$)'] ? brl(c['Valor do plano (R$)']) : '') + ' · dia ' + esc(c['Dia de vencimento']) + '</div>'; }],
+      ['Status', function (c) { return chipStatus(c['Status']); }],
+      ['Em atraso', function (c) { return num(c['Valor em atraso (R$)']) ? '<b style="color:#f87171">' + brl(c['Valor em atraso (R$)']) + '</b>' : '—'; }],
+      ['Risco', function (c) { return chipStatus(c['Risco de perder o cliente']) + '<div class="sub">' + esc(c['Ação sugerida'] !== 'Nenhuma' ? c['Ação sugerida'] : '') + '</div>'; }],
+      ['', function (c) { return '<div class="lin">' + (c['WhatsApp'] ? '<a class="chip" target="_blank" href="' + wa(c['WhatsApp'], 'Olá ' + String(c['Nome']).split(' ')[0] + '!') + '">WhatsApp</a>' : '') + '<button class="pq" onclick="formCliente(' + c._linha + ')">Editar</button>' +
+        (c['Status'] === 'Bloqueado' ? '<button class="pq" onclick="acao(apiT(\'bloquearCliente\',' + c._linha + ',false))">Liberar</button>' : c['Status'] === 'Ativo' ? '<button class="pq" onclick="if(confirmar(\'Bloquear ' + esc(c['Nome']) + '?\'))acao(apiT(\'bloquearCliente\',' + c._linha + ',true))">Bloquear</button>' : '') + '</div>'; }]
+    ], l, 'Nenhum cliente encontrado.') + '</div>';
+  var b = $('#bc'); b.oninput = function () { FILTRO_CLI = b.value; clearTimeout(b._t); b._t = setTimeout(function () { PAGINAS.clientes(); var n = $('#bc'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+};
+function formCliente(l) {
+  var c = l ? D.clientes.filter(function (x) { return x._linha === l; })[0] : { 'Status': 'Ativo', 'Aceita mensagens': 'Sim', 'Dia de vencimento': 10, 'Data de instalação': hoje() };
+  var planos = D.planos.map(function (p) { return p['Plano']; });
+  var equips = [''].concat(D.equipamentos.map(function (e) { return e['Nome']; }));
+  formulario(l ? 'Editar cliente' : 'Novo cliente', [campo('Nome', 'Nome completo', c['Nome']), campo('CPF/CNPJ', 'CPF/CNPJ', c['CPF/CNPJ']), campo('WhatsApp', 'WhatsApp', c['WhatsApp']), campo('E-mail', 'E-mail', c['E-mail']),
+    campo('Endereço', 'Endereço', c['Endereço']), campo('Bairro', 'Bairro', c['Bairro']), campo('Cidade', 'Cidade', c['Cidade']), campo('Plano', 'Plano', c['Plano'] || planos[0], null, planos),
+    campo('Dia de vencimento', 'Dia de vencimento', c['Dia de vencimento'], 'number'), campo('Status', 'Status', c['Status'], null, ['Ativo', 'Bloqueado', 'Suspenso', 'Cancelado']),
+    campo('Login PPPoE', 'Login PPPoE', c['Login PPPoE']), campo('Equipamento', 'Equipamento (OLT/POP)', c['Equipamento'], null, equips),
+    campo('Data de instalação', 'Data de instalação', c['Data de instalação'], 'date'), campo('Aceita mensagens', 'Aceita mensagens', c['Aceita mensagens'] || 'Sim', null, ['Sim', 'Não']), campo('Observações', 'Observações', c['Observações'], 'area')],
+    function (o) { if (!o['Nome']) throw new Error('Informe o nome.'); o['Dia de vencimento'] = num(o['Dia de vencimento']) || 10; return apiT('salvarLinha', 'Clientes', l || null, o); });
+}
+
+/* ---------- Financeiro ---------- */
+var FIN_FILTRO = 'Vencida';
+PAGINAS.faturas = function () {
+  var mes = mesAtual();
+  var venc = D.faturas.filter(function (f) { return f['Situação'] === 'Vencida'; });
+  var aVencer = D.faturas.filter(function (f) { return f['Situação'] === 'A vencer'; });
+  var receb = D.faturas.filter(function (f) { return f['Mês do pagamento'] === mes; }).reduce(function (a, f) { return a + num(f['Valor pago (R$)']); }, 0);
+  var despMes = D.despesas.filter(function (d) { return d['Mês'] === mes; });
+  var despPagas = despMes.filter(function (d) { return d['Situação'] === 'Paga'; }).reduce(function (a, d) { return a + num(d['Valor (R$)']); }, 0);
+  var l = D.faturas.filter(function (f) { return FIN_FILTRO === 'Todas' || f['Situação'] === FIN_FILTRO; }).slice().reverse().slice(0, 300);
+  $('#main').innerHTML = topo('Financeiro', 'Mês ' + mes, '<button class="pri" onclick="gerarMes()">⚡ Gerar faturas do mês</button><button onclick="formFatura()">+ Fatura avulsa</button><button onclick="formDespesa()">+ Despesa</button>') +
+    '<div class="grid g4">' + kpi('Recebido no mês', brl(receb), '', 'var(--vd)') + kpi('Em atraso', brl(venc.reduce(function (a, f) { return a + num(f['Valor (R$)']); }, 0)), venc.length + ' faturas', 'var(--vm)') +
+    kpi('A receber', brl(aVencer.reduce(function (a, f) { return a + num(f['Valor (R$)']); }, 0)), aVencer.length + ' faturas') + kpi('Despesas pagas no mês', brl(despPagas), 'saldo ' + brl(receb - despPagas)) + '</div>' +
+    '<div class="card" style="margin-top:12px"><div class="lin" style="justify-content:space-between"><h3>Faturas</h3><div class="lin">' + ['Vencida', 'A vencer', 'Paga', 'Todas'].map(function (s) { return '<button class="pq' + (FIN_FILTRO === s ? ' pri' : '') + '" onclick="FIN_FILTRO=\'' + s + '\';PAGINAS.faturas()">' + s + '</button>'; }).join('') + '</div></div>' +
+    tabela([['Cliente', function (f) { return '<b>' + esc(f['Cliente']) + '</b><div class="sub">' + esc(f['Competência (mês/ano)']) + '</div>'; }], ['Valor', function (f) { return brl(f['Valor (R$)']); }],
+      ['Vencimento', function (f) { return esc(f['Vencimento']) + (f['Dias em atraso'] ? '<div class="sub" style="color:#f87171">' + esc(f['Dias em atraso']) + ' dias</div>' : ''); }], ['Situação', function (f) { return chipStatus(f['Situação']) + (f['Pago em'] ? '<div class="sub">pago ' + esc(f['Pago em']) + ' · ' + esc(f['Forma de pagamento']) + '</div>' : ''); }],
+      ['', function (f) { return f['Situação'] === 'Paga' || f['Situação'] === 'Cancelada' ? '' : '<div class="lin"><button class="pq pri" onclick="baixa(' + f._linha + ',\'' + esc(f['Valor (R$)']) + '\')">Recebi</button>' + (f['WhatsApp'] ? '<a class="chip" target="_blank" href="' + wa(f['WhatsApp'], 'Olá, ' + String(f['Cliente']).split(' ')[0] + '! Sua fatura de ' + brl(f['Valor (R$)']) + ' ' + (f['Situação'] === 'Vencida' ? 'venceu' : 'vence') + ' em ' + f['Vencimento'] + '. Posso te enviar o PIX?') + '">Cobrar</a>' : '') + '</div>'; }]], l, 'Nenhuma fatura nesta situação.') + '</div>' +
+    '<div class="card" style="margin-top:12px"><h3>Despesas</h3>' + tabela([['Descrição', function (d) { return '<b>' + esc(d['Descrição']) + '</b><div class="sub">' + esc(d['Categoria']) + '</div>'; }], ['Valor', function (d) { return brl(d['Valor (R$)']); }], ['Vencimento', function (d) { return esc(d['Vencimento']); }], ['Situação', function (d) { return chipStatus(d['Situação']); }],
+      ['', function (d) { return d['Situação'] === 'Paga' ? '' : '<button class="pq" onclick="acao(apiT(\'salvarLinha\',\'Despesas\',' + d._linha + ',{\'Pago em\':\'' + hoje() + '\'}),\'Despesa paga\')">Paguei</button>'; }]], D.despesas.slice().reverse().slice(0, 60)) + '</div>';
+};
+function gerarMes() { var m = prompt('Gerar faturas de qual mês? (mm/aaaa)', mesAtual()); if (m) acao(apiT('gerarFaturasDoMes', m.trim()).then(function (n) { return n + ' faturas geradas para ' + m + '.'; })); }
+function baixa(l, v) {
+  formulario('Registrar pagamento', [campo('valor', 'Valor recebido', num(v).toFixed(2).replace('.', ',')), campo('forma', 'Forma', 'PIX', null, ['PIX', 'Boleto', 'Dinheiro', 'Cartão', 'Transferência']), campo('data', 'Data', hoje(), 'date')],
+    function (o) { var d = o.data.split('-'); return apiT('darBaixaFatura', l, o.valor, o.forma, d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : hoje()); });
+}
+function formFatura() {
+  formulario('Fatura avulsa', [campo('Cliente', 'Cliente', '', null, D.clientes.map(function (c) { return c['Nome']; })), campo('Competência (mês/ano)', 'Competência (mm/aaaa)', mesAtual()), campo('Valor (R$)', 'Valor', ''), campo('Vencimento', 'Vencimento', '', 'date')],
+    function (o) { o['Valor (R$)'] = num(o['Valor (R$)']); o['Competência (mês/ano)'] = "'" + o['Competência (mês/ano)']; return apiT('salvarLinha', 'Faturas', null, o); });
+}
+function formDespesa() {
+  formulario('Nova despesa', [campo('Descrição', 'Descrição', ''), campo('Categoria', 'Categoria', 'Link / Trânsito', null, ['Link / Trânsito', 'Salários', 'Energia', 'Aluguel', 'Equipamentos', 'Impostos', 'Veículos', 'Outros']), campo('Valor (R$)', 'Valor', ''), campo('Vencimento', 'Vencimento', '', 'date'), campo('Pago em', 'Pago em (vazio se não pagou)', '', 'date')],
+    function (o) { o['Valor (R$)'] = num(o['Valor (R$)']); return apiT('salvarLinha', 'Despesas', null, o); });
+}
+
+/* ---------- OS ---------- */
+PAGINAS.os = function () {
+  var ab = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; }).sort(function (a, b) { return num(b['Pontuação de prioridade']) - num(a['Pontuação de prioridade']); });
+  var fe = D.os.filter(function (o) { return o['Status'] === 'Concluída' || o['Status'] === 'Cancelada'; }).slice().reverse().slice(0, 40);
+  var cols = [['Nº', function (o) { return esc(o['Nº']); }], ['Cliente', function (o) { return '<b>' + esc(o['Cliente']) + '</b><div class="sub">' + esc(o['Bairro']) + '</div>'; }],
+    ['Problema', function (o) { return chipStatus(o['Prioridade']) + ' ' + esc(o['Tipo']) + '<div>' + esc(o['Descrição do problema']) + '</div>' + (o['Solução aplicada'] ? '<div class="sub">✔ ' + esc(o['Solução aplicada']) + '</div>' : ''); }],
+    ['Técnico', function (o) { return esc(o['Técnico']) + '<div class="sub">' + esc(o['Agendada para']) + '</div>'; }], ['Status', function (o) { return chipStatus(o['Status']) + '<div class="sub">' + esc(o['Dias em aberto'] ? o['Dias em aberto'] + ' dias' : '') + '</div>'; }],
+    ['', function (o) { return o['Status'] === 'Concluída' ? '' : '<div class="lin"><button class="pq" onclick="formOS(' + o._linha + ')">Editar</button><button class="pq pri" onclick="concluir(' + o._linha + ')">Concluir</button>' + (o['WhatsApp do cliente'] ? '<a class="chip" target="_blank" href="' + wa(o['WhatsApp do cliente'], 'Olá! Aqui é do ' + D.nome + ' sobre o seu chamado.') + '">WhatsApp</a>' : '') + '</div>'; }]];
+  $('#main').innerHTML = topo('Ordens de serviço', 'Ordenadas pela urgência', '<button class="pri" onclick="formOS()">+ Nova OS</button>') + '<div class="card"><h3>Em aberto (' + ab.length + ')</h3>' + tabela(cols, ab, 'Nenhuma OS aberta.') + '</div><div class="card" style="margin-top:12px"><h3>Concluídas</h3>' + tabela(cols, fe) + '</div>';
+};
+function formOS(l) {
+  var o = l ? D.os.filter(function (x) { return x._linha === l; })[0] : { 'Tipo': 'Reparo', 'Prioridade': 'Média', 'Status': 'Aberta', 'Data de abertura': hoje() };
+  formulario(l ? 'Editar OS' : 'Nova OS', [campo('Cliente', 'Cliente', o['Cliente'], null, (o['Cliente'] && D.clientes.every(function (c) { return c['Nome'] !== o['Cliente']; }) ? [o['Cliente']] : []).concat(D.clientes.map(function (c) { return c['Nome']; }))),
+    campo('Tipo', 'Tipo', o['Tipo'], null, ['Instalação', 'Reparo', 'Mudança de endereço', 'Retirada', 'Manutenção de rede']), campo('Prioridade', 'Prioridade', o['Prioridade'], null, ['Baixa', 'Média', 'Alta', 'Urgente']),
+    campo('Status', 'Status', o['Status'], null, ['Aberta', 'Em andamento', 'Concluída', 'Cancelada']), campo('Data de abertura', 'Aberta em', o['Data de abertura'], 'date'), campo('Agendada para', 'Agendada para', o['Agendada para'], 'date'),
+    campo('Técnico', 'Técnico', o['Técnico']), campo('Descrição do problema', 'Descrição do problema', o['Descrição do problema'], 'area')],
+    function (x) { return apiT('salvarLinha', 'Ordens de serviço', l || null, x); });
+}
+function concluir(l) { var s = prompt('O que foi feito para resolver?'); if (s !== null) acao(apiT('concluirOS', l, s), 'OS concluída'); }
+
+/* ---------- Estoque (controle rígido) ---------- */
+var EST_ABA = 'almox';
+var NOMES_ACAO = { entrada: '⬇️ Entrada (compra)', retirada: '🧑‍🔧 Retirada pelo técnico', devolucao: '↩️ Devolução do técnico', uso: '🏠 Instalado no cliente', perda: '🚫 Perda / extravio', comodato: '📦 Comodato direto (sem técnico)', ajuste: '⚖️ Ajuste de inventário', cadastrar_seriais: '🏷️ Cadastrar seriais do estoque atual' };
+function prodPorCod(c) { return D.estoque.filter(function (e) { return String(e['Código']) === String(c); })[0] || {}; }
+function seriado(p) { var v = String(p['Controle por serial'] || ''); return v ? v === 'Sim' : ['ONU', 'Roteador'].indexOf(String(p['Categoria'])) >= 0; }
+PAGINAS.estoque = function () {
+  var total = D.estoque.reduce(function (a, e) { return a + num(e['Valor em estoque (R$)']); }, 0);
+  var mt = D.materialTecnicos || {}, comTec = Object.keys(mt).reduce(function (a, t) { return a + mt[t].valor; }, 0);
+  var pend = (D.pedidos || []).filter(function (p) { return p['Situação'] === 'Pendente'; });
+  var integ = D.integridade;
+  var cConf = (D.compras || []).filter(function (c) { return c['Situação'] === 'A conferir'; }).length;
+  var abas = [['almox', '🏬 Almoxarifado'], ['tecnicos', '🧑‍🔧 Com os técnicos'], ['pedidos', '📥 Pedidos' + (pend.length ? ' (' + pend.length + ')' : '')], ['compras', '🧾 Compras' + (cConf ? ' (' + cConf + ')' : '')], ['movs', '📜 Movimentos'], ['seriais', '🏷️ Seriais'], ['equipe', '👷 Técnicos'], ['confs', '📋 Conferências'], ['relat', '📊 Relatório do mês']];
+  var h = topo('Estoque — controle rígido', 'Almoxarifado ' + brl(total) + ' · com os técnicos ' + brl(comTec) + ' · ' + (integ ? (integ.ok ? '🔒 integridade OK (' + esc(integ.quando) + ')' : '<b style="color:#f87171">🚨 ' + esc(integ.problema) + '</b>') : 'integridade ainda não verificada'),
+    '<button class="pri" onclick="formMov(\'retirada\')">🧑‍🔧 Retirada</button><button class="pri" onclick="formMov(\'devolucao\')">↩️ Devolução</button><button onclick="formMov(\'uso\')">🏠 Instalado</button><button onclick="formMov(\'entrada\')">⬇️ Entrada</button><button onclick="formCompra()">🧾 Compra na loja</button><button onclick="menuMov()">Mais…</button>');
+  var al = D.alertasEstoque || [];
+  if (al.length) h += '<div class="card" style="margin-bottom:12px;border-color:#7f1d1d"><h3>⚠️ Atenção no estoque</h3><div class="feed">' + al.map(function (a) { return '<div><span class="chip ' + a.nivel + '">' + (a.nivel === 'er' ? 'grave' : 'atenção') + '</span> ' + esc(a.texto) + '</div>'; }).join('') + '</div></div>';
+  h += '<div class="lin" style="margin-bottom:10px">' + abas.map(function (a) { return '<button class="pq' + (EST_ABA === a[0] ? ' pri' : '') + '" onclick="EST_ABA=\'' + a[0] + '\';PAGINAS.estoque()">' + a[1] + '</button>'; }).join('') + '</div><div class="card">';
+  if (EST_ABA === 'almox') h += tabela([['Produto', function (e) { return '<b>' + esc(e['Produto']) + '</b><div class="sub">' + esc(e['Código']) + ' · ' + esc(e['Categoria']) + (seriado(e) ? ' · 🏷️ por serial' : '') + '</div>'; }], ['No almoxarifado', function (e) { return '<b>' + esc(e['Saldo atual']) + '</b> ' + esc(e['Unidade']) + '<div class="sub">mínimo ' + esc(e['Estoque mínimo']) + '</div>'; }],
+      ['Com técnicos', function (e) { var q = 0; Object.keys(mt).forEach(function (t) { q += (mt[t].itens[e['Código']] || { qtd: 0 }).qtd; }); return q ? q + ' ' + esc(e['Unidade']) : '—'; }],
+      ['Situação', function (e) { return chipStatus(e['Situação']) + (num(e['Comprar (quantidade sugerida)']) ? '<div style="color:var(--am)">comprar ' + esc(e['Comprar (quantidade sugerida)']) + '</div>' : ''); }], ['Valor', function (e) { return brl(e['Valor em estoque (R$)']); }],
+      ['', function (e) { return '<button class="pq" onclick="formProduto(' + e._linha + ')">Editar</button>'; }]], D.estoque, 'Nenhum produto.') + '<div style="margin-top:10px"><button class="pq" onclick="formProduto()">+ Produto</button></div>';
+  if (EST_ABA === 'tecnicos') {
+    var ts = Object.keys(mt).filter(function (t) { return Object.keys(mt[t].itens).length; });
+    h += ts.length ? ts.map(function (t) {
+      return '<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="lin" style="justify-content:space-between"><b style="font-size:15px">🧑‍🔧 ' + esc(t) + '</b><span>' + brl(mt[t].valor) + ' em material <button class="pq" onclick="conferir(\'' + esc(t) + '\')">📋 Conferir</button></span></div>' +
+        tabela([['Material', function (k) { return esc(mt[t].itens[k].produto); }], ['Quantidade', function (k) { return mt[t].itens[k].qtd + ' ' + esc(mt[t].itens[k].unidade); }],
+          ['Há quanto tempo', function (k) { var d = mt[t].itens[k].dias; return '<span class="chip ' + (d >= num(D.cfgEstoque.dias_bloqueio) ? 'er' : d >= num(D.cfgEstoque.dias_alerta) ? 'al' : 'ok') + '">' + d + ' dias</span>'; }],
+          ['Seriais', function (k) { return esc(mt[t].seriais.filter(function (s) { var x = D.seriais.filter(function (y) { return String(y['Serial / MAC']) === s; })[0]; return x && String(x['Código do produto']) === k; }).join(', ')); }]], Object.keys(mt[t].itens)) + '</div>';
+    }).join('') : '<div class="vazio">Nenhum material com técnicos agora.</div>';
+  }
+  if (EST_ABA === 'pedidos') h += tabela([['Quando', function (p) { return esc(p['Data']); }], ['Técnico', function (p) { return '<b>' + esc(p['Técnico']) + '</b>'; }], ['Pedido', function (p) { return esc(p['Quantidade']) + ' x ' + esc(p['Produto']) + '<div class="sub">' + esc(p['Para que (OS / cliente)']) + '</div>'; }],
+      ['Situação', function (p) { return chipStatus(p['Situação'] === 'Pendente' ? 'Aberta' : p['Situação'] === 'Entregue' ? 'OK' : 'Cancelada').replace(/>[^<]+</, '>' + esc(p['Situação']) + '<') + '<div class="sub">' + esc(p['Protocolos'] || p['Resposta']) + '</div>'; }],
+      ['', function (p) { return p['Situação'] !== 'Pendente' ? '' : '<div class="lin"><button class="pq pri" onclick="formMov(\'retirada\',{tecnico:\'' + esc(p['Técnico']) + '\',codigo:\'' + esc(p['Código do produto']) + '\',quantidade:' + num(p['Quantidade']) + ',pedido:' + p._linha + '})">Entregar</button><button class="pq" onclick="var m=prompt(\'Motivo da recusa\');if(m!==null)acao(apiT(\'recusarPedido\',' + p._linha + ',m))">Recusar</button></div>'; }]],
+      (D.pedidos || []).slice().reverse(), 'Nenhum pedido dos técnicos.');
+  if (EST_ABA === 'compras') h += '<div class="lin" style="margin-bottom:8px;justify-content:space-between"><span class="sub">Material comprado direto na loja, com a foto da nota e para onde foi.</span><button class="pq pri" onclick="formCompra()">🧾 Registrar compra na loja</button></div>' +
+    tabela([['Nº', function (c) { return '<b>' + esc(c['Nº']) + '</b><div class="sub">' + esc(c['Data']) + '</div>'; }], ['Quem comprou', function (c) { return esc(String(c['Quem comprou']).replace(/^Técnico:\s*/, '🧑‍🔧 ')); }],
+      ['Loja / nota', function (c) { return '<b>' + esc(c['Loja / fornecedor']) + '</b><div class="sub">' + esc(c['Nº nota / orçamento']) + '</div>' + brl(c['Valor total (R$)']) + (c['Foto da nota'] ? ' <a target="_blank" href="' + esc(c['Foto da nota']) + '">🧾 ver nota</a>' : ''); }],
+      ['Para onde vai', function (c) { return '<b>' + esc(c['Para onde vai']) + '</b>' + (c['Nº OS'] ? ' (OS ' + esc(c['Nº OS']) + ')' : '') + (c['Cliente'] ? ' → ' + esc(c['Cliente']) : '') + '<div class="sub">' + esc(c['Justificativa']) + '</div><div class="sub">📦 ' + esc(c['Itens']) + '</div>'; }],
+      ['Situação', function (c) { return chipStatus({ 'Lançada': 'OK', 'Conferida': 'OK', 'A conferir': 'Aberta', 'Recusada': 'Cancelada' }[c['Situação']] || 'nt').replace(/>[^<]+</, '>' + esc(c['Situação']) + '<') + '<div class="sub">' + esc(c['Protocolos']) + ' ' + esc(c['Resposta']) + (c['Despesa lançada'] ? ' · 💰 nas despesas' : '') + '</div>'; }],
+      ['', function (c) { return c['Situação'] !== 'A conferir' ? '' : '<div class="lin"><button class="pq pri" onclick="aprovarCompra(\'' + esc(c['Nº']) + '\')">✅ Conferi a nota</button><button class="pq" onclick="var m=prompt(\'Motivo da recusa (o técnico vai ver)\');if(m!==null)acao(apiT(\'conferirCompra\',\'' + esc(c['Nº']) + '\',false,m))">Recusar</button></div>'; }]],
+      (D.compras || []).slice().reverse(), 'Nenhuma compra na loja registrada.');
+  if (EST_ABA === 'movs') h += '<div class="lin" style="margin-bottom:8px"><input id="fm" placeholder="Filtrar: técnico, produto, cliente, serial, protocolo…" style="max-width:360px" value="' + esc(window.FM || '') + '"><button class="pq" onclick="acao(apiT(\'verificarIntegridade\').then(function(r){return r.ok?\'🔒 Integridade OK: \'+r.verificados+\' movimentos conferidos.\':\'🚨 \'+r.problema}))">🔒 Verificar integridade</button></div>' +
+    tabela([['Protocolo', function (m) { return '<b>' + esc(m['Protocolo'] || '—') + '</b><div class="sub">' + esc(m['Data']) + '</div>'; }], ['Movimento', function (m) { return esc(m['Tipo']) + ': <b>' + esc(m['Quantidade']) + '</b> ' + esc(m['Produto']) + (m['Serial / MAC'] ? '<div class="sub">🏷️ ' + esc(m['Serial / MAC']) + '</div>' : ''); }],
+      ['Com quem', function (m) { return esc(m['Técnico']) + (m['Cliente'] ? ' → ' + esc(m['Cliente']) : '') + (m['Nº OS'] ? ' (OS ' + esc(m['Nº OS']) + ')' : '') + '<div class="sub">' + esc(m['Fornecedor / nota fiscal']) + ' ' + esc(m['Observação']) + '</div>'; }],
+      ['Assinado', function (m) { return '<div class="sub">' + esc(m['Registrado por']) + '<br>' + esc(m['Confirmação']) + '</div>' + (m['Foto'] ? '<a target="_blank" href="' + esc(m['Foto']) + '">📷 foto</a> ' : '') + (m['Localização'] ? '<a target="_blank" href="https://maps.google.com/?q=' + esc(m['Localização']) + '">📍 local</a>' : ''); }],
+      ['', function (m) { return '<div class="lin">' + (m['Técnico'] ? recibo(m) : '') + (m['Protocolo'] && !/^Estorno/.test(m['Observação']) ? '<button class="pq" onclick="estornar(\'' + esc(m['Protocolo']) + '\')">Estornar</button>' : '') + '</div>'; }]],
+      D.movimentacoes.slice().reverse().filter(function (m) { var f = (window.FM || '').toLowerCase(); return !f || JSON.stringify(m).toLowerCase().indexOf(f) >= 0; }).slice(0, 200), 'Nenhum movimento.');
+  if (EST_ABA === 'seriais') h += '<div class="lin" style="margin-bottom:8px"><input id="fs" placeholder="Buscar serial / MAC…" style="max-width:300px"><button class="pq" onclick="histSerial($(\'#fs\').value)">Ver histórico</button></div>' +
+    tabela([['Serial / MAC', function (s) { return '<a href="javascript:void 0" onclick="histSerial(\'' + esc(s['Serial / MAC']) + '\')"><b>' + esc(s['Serial / MAC']) + '</b></a>'; }], ['Produto', function (s) { return esc(s['Produto']); }], ['Onde está', function (s) { return chipStatus({ 'Almoxarifado': 'OK', 'Com técnico': 'Aberta', 'Instalado': 'Ativo', 'Defeito': 'Média', 'Perdido': 'Crítica' }[s['Situação']] || 'nt').replace(/>[^<]+</, '>' + esc(s['Situação']) + '<') + ' ' + esc(s['Técnico'] || s['Cliente']) + (s['Nº OS'] ? ' (OS ' + esc(s['Nº OS']) + ')' : ''); }], ['Atualizado', function (s) { return esc(s['Atualizado em']) + '<div class="sub">' + esc(s['Último protocolo']) + '</div>'; }]], D.seriais.slice().reverse(), 'Nenhum serial cadastrado.');
+  if (EST_ABA === 'equipe') h += tabela([['Técnico', function (t) { return '<b>' + esc(t['Nome']) + '</b><div class="sub">' + esc(t['WhatsApp']) + '</div>'; }], ['Ativo', function (t) { return chipStatus(t['Ativo'] === 'Não' ? 'Cancelado' : 'Ativo'); }], ['Limite em mãos', function (t) { return num(t['Limite em mãos (R$)']) ? brl(t['Limite em mãos (R$)']) : 'sem limite'; }], ['Com ele agora', function (t) { return brl((mt[t['Nome']] || { valor: 0 }).valor); }],
+      ['', function (t) { return '<div class="lin"><button class="pq" onclick="formTecnico(' + t._linha + ')">Editar / trocar PIN</button>' + (t['WhatsApp'] ? '<a class="chip" target="_blank" href="' + wa(t['WhatsApp'], 'Olá ' + t['Nome'] + '! Este é o seu aplicativo de estoque do ' + D.nome + '. Salve na tela inicial do celular: ' + (D.appTecnico || '') + '  Entre com seu nome e o seu PIN.') + '">Enviar app</a>' : '') + '</div>'; }]], D.tecnicos, 'Nenhum técnico cadastrado.') + '<div style="margin-top:10px"><button class="pq pri" onclick="formTecnico()">+ Técnico</button></div>';
+  if (EST_ABA === 'confs') h += tabela([['Quando', function (c) { return esc(c['Data']); }], ['Técnico', function (c) { return esc(c['Técnico']); }], ['Produto', function (c) { return esc(c['Produto']); }], ['Sistema / contado', function (c) { return esc(c['Sistema diz']) + ' / ' + esc(c['Contado']); }], ['Resultado', function (c) { return chipStatus(c['Resultado'] === 'OK' ? 'OK' : 'Crítica').replace(/>[^<]+</, '>' + esc(c['Resultado']) + '<') + '<div class="sub">' + esc(c['Seriais faltando']) + ' ' + esc(c['Protocolos']) + '</div>'; }]], (D.conferencias || []).slice().reverse(), 'Nenhuma conferência ainda.');
+  if (EST_ABA === 'relat') h += '<div class="lin" style="margin-bottom:8px"><input id="rm" value="' + esc(window.RM || mesAtual()) + '" style="max-width:120px"><button class="pq pri" onclick="window.RM=$(\'#rm\').value;relatorio()">Gerar</button></div><div id="rr" class="vazio">Escolha o mês e clique em Gerar.</div>';
+  $('#main').innerHTML = h + '</div>';
+  if (EST_ABA === 'relat') relatorio();
+  var fm = $('#fm'); if (fm) fm.oninput = function () { window.FM = fm.value; clearTimeout(fm._t); fm._t = setTimeout(function () { PAGINAS.estoque(); var n = $('#fm'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+};
+function relatorio() {
+  var mes = window.RM || mesAtual();
+  apiT('relatorioEstoque', mes).then(function (l) {
+    var el = $('#rr'); if (!el) return; el.className = '';
+    el.innerHTML = '<div class="sub" style="margin-bottom:8px">Valores pelo custo de cada material. Ordenado por quem teve mais perda.</div>' + tabela([['Técnico', function (r) { return '<b>' + esc(r.tecnico) + '</b>'; }], ['Retirou', function (r) { return brl(r.retirado); }], ['Instalou', function (r) { return brl(r.instalado) + '<div class="sub">' + r.os + ' OS</div>'; }],
+      ['Custo por instalação', function (r) { return r.os ? brl(r.custoPorOS) : '—'; }], ['Devolveu', function (r) { return brl(r.devolvido); }], ['Perdas', function (r) { return '<b style="color:' + (r.perdas ? '#f87171' : 'inherit') + '">' + brl(r.perdas) + '</b><div class="sub">' + r.perdaPct.toFixed(1) + '% do retirado</div>'; }]], l, 'Nenhum movimento de técnico em ' + esc(mes) + '.');
+  }).catch(function (e) { toast(e.message); });
+}
+/* Lê código de barras / QR de uma foto (Chrome no Android). */
+function lerCodigoFoto(cb) {
+  if (!('BarcodeDetector' in window)) { toast('Este celular não lê código pela câmera aqui. Digite o serial (no Android, use o Chrome).', 6000); return; }
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+  inp.onchange = function () {
+    var f = inp.files[0]; if (!f) return;
+    createImageBitmap(f).then(function (img) { return new BarcodeDetector().detect(img); }).then(function (r) {
+      var v = r.map(function (x) { return String(x.rawValue || '').trim(); }).filter(function (x) { return x; });
+      if (!v.length) { toast('Não achei código na foto. Tente mais perto e com luz.', 5000); return; }
+      cb(v); toast('Lido: ' + v.join(', '));
+    }).catch(function () { toast('Não consegui ler o código.'); });
+  };
+  inp.click();
+}
+function recibo(m) {
+  var t = D.tecnicos.filter(function (x) { return x['Nome'] === m['Técnico']; })[0];
+  if (!t || !t['WhatsApp']) return '';
+  var txt = '📦 Recibo ' + D.nome + '\nProtocolo: ' + m['Protocolo'] + '\nData: ' + m['Data'] + '\n' + m['Tipo'] + ': ' + m['Quantidade'] + ' x ' + m['Produto'] + (m['Serial / MAC'] ? '\nSerial: ' + m['Serial / MAC'] : '') + (m['Cliente'] ? '\nCliente: ' + m['Cliente'] : '') + '\nConfirmação: ' + m['Confirmação'];
+  return '<a class="chip" target="_blank" title="Enviar recibo ao técnico" href="' + wa(t['WhatsApp'], txt) + '">📲 recibo</a>';
+}
+function menuMov() {
+  abrirModal('<h3>Movimentar estoque</h3><div class="grid">' + Object.keys(NOMES_ACAO).map(function (a) { return '<button onclick="formMov(\'' + a + '\')">' + NOMES_ACAO[a] + '</button>'; }).join('') + '</div><div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
+}
+function formMov(a, pre) {
+  pre = pre || {};
+  var tecs = D.tecnicos.filter(function (t) { return t['Ativo'] !== 'Não'; }).map(function (t) { return t['Nome']; });
+  var precisaTec = ['retirada', 'devolucao', 'uso', 'perda'].indexOf(a) >= 0;
+  if (precisaTec && !tecs.length) { toast('Cadastre os técnicos primeiro (aba 👷 Técnicos).', 5000); EST_ABA = 'equipe'; ir('estoque'); return; }
+  var c = [campo('codigo', 'Produto', pre.codigo || '', null, D.estoque.map(function (e) { return e['Código']; }))];
+  if (precisaTec) c.push(campo('tecnico', 'Técnico', pre.tecnico || '', null, tecs));
+  if (a !== 'cadastrar_seriais') c.push(campo('quantidade', a === 'ajuste' ? 'Quantidade (+ soma, − tira)' : 'Quantidade', pre.quantidade || 1, 'number'));
+  if (a === 'entrada') c.push(campo('fornecedor', 'Fornecedor e nº da nota fiscal (obrigatório)', ''));
+  if (a === 'uso' || a === 'comodato') { c.push(campo('cliente', 'Cliente', '', null, D.clientes.map(function (x) { return x['Nome']; }))); }
+  if (a === 'uso' || a === 'retirada') c.push(campo('os', 'Nº da OS' + (a === 'uso' ? ' (obrigatório)' : ''), ''));
+  if (a === 'devolucao') c.push(campo('condicao', 'Estado do material', 'bom', null, ['bom', 'defeito']));
+  c.push(campo('responsavel', 'Quem está registrando', ''));
+  var extra = '<div id="sx"><label>Seriais / MAC (um por linha) — obrigatório para produto com 🏷️ serial</label><textarea data-k="seriais" rows="3" placeholder="Leia com o leitor de código de barras ou digite"></textarea><button type="button" class="pq" style="margin-top:6px" onclick="lerCodigoFoto(function(v){var t=document.querySelector(\'#mc [data-k=seriais]\');t.value=(t.value?t.value.trim()+\'\\n\':\'\')+v.join(\'\\n\');})">📷 Ler código pela câmera</button></div>' +
+    '<label>' + (['ajuste', 'perda'].indexOf(a) >= 0 ? 'Motivo (obrigatório, mínimo 10 letras)' : a === 'devolucao' ? 'Observação (se defeito, descreva)' : 'Observação') + '</label><textarea data-k="obs" rows="2"></textarea>' +
+    ((a === 'retirada' || a === 'devolucao') && D.cfgEstoque.exige_pin === 'sim' ? '<div class="card" style="margin-top:12px;border-color:var(--az)"><b>✍️ Assinatura do técnico</b><div class="sub">O técnico digita o PIN dele para confirmar.</div><input type="password" inputmode="numeric" data-k="pin" placeholder="PIN do técnico" style="margin-top:6px"></div>' : '') +
+    (a === 'uso' ? '<label>📷 Foto do aparelho instalado (com a etiqueta do serial)</label><input type="file" accept="image/*" capture="environment" id="ffoto">' : '') +
+    (pre.pedido ? '<input type="hidden" data-k="pedido" value="' + pre.pedido + '">' : '');
+  formulario(NOMES_ACAO[a], c, function (o) {
+    o.acao = a;
+    return lerFoto('#ffoto').then(function (f) { if (f) o.foto = f; return apiT('movimentarEstoque', o); });
+  }, extra);
+  var sel = document.querySelector('#mc [data-k="codigo"]');
+  function mostraSerial() { var p = prodPorCod(sel.value); $('#sx').style.display = seriado(p) || a === 'cadastrar_seriais' ? '' : 'none'; }
+  sel.onchange = mostraSerial; mostraSerial();
+}
+/* ---------- Compra na loja (foto da nota + para onde vai) ---------- */
+var DESTINOS = ['Almoxarifado (estoque)', 'Ordem de serviço / cliente', 'Obra ou manutenção da rede', 'Uso da empresa (escritório, veículo, ferramenta)', 'Outro'];
+var CP = null; // { produtos:[{codigo,produto,seriado}], ia, token, tecnico }
+function htmlCompra(clientes, os) {
+  return '<div class="card" style="border-color:var(--az);margin-bottom:10px"><label style="margin-top:0">🧾 Foto da nota / orçamento da loja (obrigatória)</label><input type="file" accept="image/*" capture="environment" id="cf">' +
+    (CP.ia ? '<button type="button" class="pq" style="margin-top:6px" onclick="iaNota()">🤖 Ler a nota com IA (preenche sozinho)</button>' : '') + '</div>' +
+    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><div><label>Loja / fornecedor</label><input id="cl1" placeholder="ex.: MCM Materiais Elétricos"></div><div><label>Nº da nota ou orçamento</label><input id="cn"></div></div>' +
+    '<label>Valor total da nota (R$)</label><input id="cv" inputmode="decimal">' +
+    '<label>Para onde vai o material?</label><select id="cd">' + DESTINOS.map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('') + '</select>' +
+    '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><div><label>Nº da OS (se for para uma OS)</label><input id="co" list="lco" inputmode="numeric"><datalist id="lco">' + os.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</datalist></div>' +
+    '<div><label>Cliente (se for para um cliente)</label><input id="cc" list="lcc"><datalist id="lcc">' + clientes.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div></div>' +
+    '<label>Por que comprou / onde vai usar? (obrigatório)</label><textarea id="cj" rows="2" placeholder="ex.: faltou conector na rua, instalação do cliente João no Centro"></textarea>' +
+    '<label>Itens do estoque comprados</label><div id="ci"></div><button type="button" class="pq" style="margin-top:6px" onclick="linhaItem()">+ Item do estoque</button>' +
+    '<label>Outros itens (que não são do estoque)</label><textarea id="cx" rows="2" placeholder="ex.: 2 fitas isolantes, 1 abraçadeira"></textarea>';
+}
+function linhaItem(cod, q, desc) {
+  var d = document.createElement('div'); d.className = 'card it'; d.style.cssText = 'padding:8px;margin-top:6px';
+  d.innerHTML = (desc ? '<div class="sub">Na nota: ' + esc(desc) + '</div>' : '') + '<div class="lin"><select class="ic" style="flex:2"><option value="">— escolha o produto —</option>' + CP.produtos.map(function (p) { return '<option value="' + esc(p.codigo) + '"' + (p.codigo === cod ? ' selected' : '') + '>' + esc(p.produto) + '</option>'; }).join('') + '</select><input class="iq" type="number" value="' + (q || 1) + '" style="max-width:80px"><button type="button" class="pq" onclick="this.closest(\'.it\').remove()">✕</button></div><textarea class="is" rows="2" placeholder="Seriais / MAC, um por linha" style="display:none;margin-top:6px"></textarea>';
+  $('#ci').appendChild(d);
+  var sel = d.querySelector('.ic'); function mostra() { var p = CP.produtos.filter(function (x) { return x.codigo === sel.value; })[0]; d.querySelector('.is').style.display = p && p.seriado ? '' : 'none'; }
+  sel.onchange = mostra; mostra();
+}
+function lerCompra() {
+  var itens = []; document.querySelectorAll('#ci .it').forEach(function (d) { var c = d.querySelector('.ic').value; if (c) itens.push({ codigo: c, quantidade: d.querySelector('.iq').value, seriais: d.querySelector('.is').value }); });
+  return lerFoto('#cf', 1600).then(function (f) {
+    return { foto: f, loja: $('#cl1').value, nota: $('#cn').value, valor: $('#cv').value, destino: $('#cd').value, os: $('#co').value, cliente: $('#cc').value, justificativa: $('#cj').value, itens: itens, outros: $('#cx').value, quem: ($('#cq2') || {}).value, despesa: $('#cdp') ? ($('#cdp').checked ? 'sim' : 'nao') : undefined };
+  });
+}
+function iaNota() {
+  if (!$('#cf').files[0]) { toast('Tire a foto da nota primeiro.'); return; }
+  toast('Lendo a nota…', 30000);
+  lerFoto('#cf', 1600).then(function (f) { return api('lerNotaComIA', CP.token, f); }).then(function (r) {
+    if (r.loja) $('#cl1').value = r.loja; if (r.nota) $('#cn').value = r.nota; if (r.valor) $('#cv').value = String(r.valor).replace('.', ',');
+    var outros = [];
+    (r.itens || []).forEach(function (i) { if (i.codigo) linhaItem(i.codigo, i.quantidade, i.descricao); else outros.push(i.quantidade + ' ' + i.descricao); });
+    if (outros.length) $('#cx').value = ($('#cx').value ? $('#cx').value + '\n' : '') + outros.join('\n');
+    toast('Pronto. Confira o que a IA preencheu antes de enviar.', 6000);
+  }).catch(function (e) { toast(e.message, 7000); });
+}
+function formCompra() {
+  CP = { token: TK, ia: D.ia, produtos: D.estoque.map(function (e) { return { codigo: String(e['Código']), produto: e['Produto'], seriado: seriado(e) }; }) };
+  var os = D.os.filter(function (o) { return o['Status'] !== 'Concluída' && o['Status'] !== 'Cancelada'; }).map(function (o) { return [String(o['Nº']), o['Cliente']]; });
+  abrirModal('<h3>🧾 Compra na loja</h3><div class="sub">Para quando alguém vai buscar material direto na loja. O material entra no almoxarifado.</div>' +
+    '<label>Quem foi comprar</label><input id="cq2" placeholder="seu nome">' + htmlCompra(D.clientes.map(function (c) { return c['Nome']; }), os) +
+    '<label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="checkbox" id="cdp" checked style="width:auto"> Lançar como despesa paga (Financeiro)</label>' +
+    '<div id="cr" style="margin-top:10px"></div><div class="lin" style="margin-top:14px"><button class="pri" id="cb">Registrar compra</button><button onclick="fecharModal()">Cancelar</button></div>');
+  $('#cb').onclick = function () {
+    $('#cb').disabled = true;
+    lerCompra().then(function (c) { return apiT('registrarCompra', c); }).then(function (m) { fecharModal(); toast(m, 6000); EST_ABA = 'compras'; return recarregar().then(function () { desenhar(); }); })
+      .catch(function (e) { $('#cr').innerHTML = '<span style="color:#f87171">' + esc(e.message) + '</span>'; $('#cb').disabled = false; });
+  };
+}
+function aprovarCompra(id) {
+  var c = (D.compras || []).filter(function (x) { return x['Nº'] === id; })[0] || {};
+  if (!confirmar('Conferiu a foto da nota de ' + id + ' (' + c['Loja / fornecedor'] + ', ' + brl(c['Valor total (R$)']) + ')?\n\nO material entra no estoque e fica no nome do técnico.')) return;
+  var desp = confirmar('Lançar ' + brl(c['Valor total (R$)']) + ' como despesa paga no Financeiro?\n(OK = sim, Cancelar = não)');
+  acao(apiT('conferirCompra', id, true, '', desp));
+}
+function tecCompra() {
+  CP = { token: TT, ia: TM.ia, produtos: TM.produtos };
+  tecForm('🧾 Comprei material na loja', '<div class="sub">Tire a foto da nota e diga para onde vai. O escritório confere e o material entra no seu nome.</div>' + htmlCompra(TM.clientes, TM.os.map(function (o) { return [o.numero, o.cliente]; })),
+    function () { return lerCompra().then(function (c) { return api('registrarCompraTecnico', TT, c); }); });
+}
+function lerFoto(sel, max) {
+  return new Promise(function (ok) {
+    var inp = typeof sel === 'string' ? document.querySelector(sel) : sel;
+    if (!inp || !inp.files || !inp.files[0]) return ok('');
+    var img = new Image(), r = new FileReader();
+    r.onload = function () { img.onload = function () { var m = max || 1280, w = img.width, h = img.height, k = Math.min(1, m / Math.max(w, h)); var cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.7)); }; img.onerror = function () { ok(''); }; img.src = r.result; };
+    r.readAsDataURL(inp.files[0]);
+  });
+}
+function lerLocal() {
+  return new Promise(function (ok) {
+    if (!navigator.geolocation) return ok('');
+    navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6)); }, function () { ok(''); }, { enableHighAccuracy: true, timeout: 12000 });
+  });
+}
+function estornar(p) { var m = prompt('Motivo do estorno de ' + p + ' (mínimo 10 letras). O dono será avisado.'); if (m !== null) acao(apiT('estornarMovimento', p, m)); }
+function histSerial(s) {
+  if (!s) return;
+  abrirModal('<h3>🏷️ ' + esc(s) + '</h3><div id="hs" class="vazio">Carregando…</div><div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
+  apiT('historicoSerial', s).then(function (r) {
+    $('#hs').className = '';
+    $('#hs').innerHTML = (r.info ? '<p>Agora: <b>' + esc(r.info['Situação']) + '</b> ' + esc(r.info['Técnico'] || r.info['Cliente']) + '</p>' : '<p>Serial não cadastrado.</p>') +
+      tabela([['Quando', function (m) { return esc(m['Protocolo']) + '<div class="sub">' + esc(m['Data']) + '</div>'; }], ['O que', function (m) { return esc(m['Tipo']) + ' ' + esc(m['Técnico']) + (m['Cliente'] ? ' → ' + esc(m['Cliente']) : ''); }], ['', function (m) { return m['Foto'] ? '<a target="_blank" href="' + esc(m['Foto']) + '">📷</a>' : ''; }]], r.movimentos);
+  }).catch(function (e) { $('#hs').textContent = e.message; });
+}
+function formTecnico(l) {
+  var t = l ? D.tecnicos.filter(function (x) { return x._linha === l; })[0] : { 'Ativo': 'Sim' };
+  formulario(l ? 'Editar técnico' : 'Novo técnico', [campo('Nome', 'Nome', t['Nome']), campo('WhatsApp', 'WhatsApp', t['WhatsApp']), campo('CPF', 'CPF', t['CPF']), campo('Ativo', 'Ativo', t['Ativo'] || 'Sim', null, ['Sim', 'Não']),
+    campo('Limite em mãos (R$)', 'Limite de material em mãos (R$, vazio = sem limite)', t['Limite em mãos (R$)']), campo('_pin', l ? 'Novo PIN (vazio = manter)' : 'PIN do técnico (4 a 6 números)', '', 'password'), campo('Observações', 'Observações', t['Observações'])],
+    function (o) { var p = o._pin; delete o._pin; return apiT('salvarTecnico', l || null, o, p); }, '<div class="sub" style="margin-top:8px">O PIN é a assinatura do técnico: ele usa para confirmar retiradas e devoluções e para entrar no app dele. O PIN fica guardado de forma secreta, nem você consegue ver.</div>');
+}
+function conferir(t) {
+  var it = (D.materialTecnicos[t] || { itens: {} }).itens;
+  var cods = Object.keys(it);
+  abrirModal('<h3>📋 Conferência — ' + esc(t) + '</h3><div class="sub">Conte o que o técnico tem em mãos agora. Para produto com serial, marque os seriais que você viu.</div>' +
+    cods.map(function (k) {
+      var p = prodPorCod(k);
+      if (seriado(p)) return '<div style="margin-top:10px"><b>' + esc(it[k].produto) + '</b> (sistema: ' + it[k].qtd + ')<br>' + D.materialTecnicos[t].seriais.filter(function (s) { var x = D.seriais.filter(function (y) { return String(y['Serial / MAC']) === s; })[0]; return x && String(x['Código do produto']) === k; }).map(function (s) { return '<label style="display:inline-block;margin-right:12px"><input type="checkbox" class="cs" value="' + esc(s) + '" style="width:auto"> ' + esc(s) + '</label>'; }).join('') + '</div>';
+      return '<label>' + esc(it[k].produto) + ' — sistema diz ' + it[k].qtd + ' ' + esc(it[k].unidade) + '. Contado:</label><input type="number" class="cq" data-c="' + esc(k) + '" value="">';
+    }).join('') + '<div id="cr" style="margin-top:12px"></div><div class="lin" style="margin-top:12px"><button class="pri" id="cb">Comparar</button><button onclick="fecharModal()">Cancelar</button></div>');
+  function dados() { var c = {}; document.querySelectorAll('.cq').forEach(function (e) { c[e.getAttribute('data-c')] = e.value === '' ? 0 : e.value; }); var s = []; document.querySelectorAll('.cs:checked').forEach(function (e) { s.push(e.value); }); return [c, s]; }
+  $('#cb').onclick = function () {
+    var d = dados();
+    apiT('conferirTecnico', t, d[0], d[1], false).then(function (r) {
+      var falta = r.itens.some(function (i) { return i.diferenca < 0; });
+      $('#cr').innerHTML = tabela([['Material', function (i) { return esc(i.produto); }], ['Sistema', function (i) { return i.sistema; }], ['Contado', function (i) { return i.contado; }], ['Resultado', function (i) { return i.diferenca === 0 ? '<span class="chip ok">OK</span>' : i.diferenca < 0 ? '<span class="chip er">faltam ' + (-i.diferenca) + '</span> ' + esc(i.faltando.join(', ')) : '<span class="chip al">sobram ' + i.diferenca + '</span>'; }]], r.itens) +
+        '<p>' + (falta ? '⚠️ Ao confirmar, a falta vira <b>perda assinada em nome de ' + esc(t) + '</b> e você é avisado.' : '✅ Tudo confere.') + '</p>';
+      $('#cb').textContent = 'Confirmar conferência'; $('#cb').onclick = function () { var d2 = dados(); acao(apiT('conferirTecnico', t, d2[0], d2[1], true).then(function () { fecharModal(); return 'Conferência registrada.'; })); };
+    }).catch(function (e) { toast(e.message); });
+  };
+}
+function formProduto(l) {
+  var e = l ? D.estoque.filter(function (x) { return x._linha === l; })[0] : { 'Unidade': 'un' };
+  formulario(l ? 'Editar produto' : 'Novo produto', [campo('Código', 'Código', e['Código']), campo('Produto', 'Nome do produto', e['Produto']), campo('Categoria', 'Categoria', e['Categoria'] || 'ONU', null, ['ONU', 'Roteador', 'Cabo / Fibra', 'Conectores', 'CTO / Splitter', 'Ferramentas', 'Outros']),
+    campo('Unidade', 'Unidade', e['Unidade'], null, ['un', 'm', 'cx', 'rolo', 'pç']), campo('Estoque mínimo', 'Estoque mínimo', e['Estoque mínimo'], 'number'), campo('Custo unitário (R$)', 'Custo unitário', e['Custo unitário (R$)'] ? num(e['Custo unitário (R$)']).toFixed(2).replace('.', ',') : ''),
+    campo('Controle por serial', 'Controle por serial/MAC (um por unidade)', e['Controle por serial'] || (seriado(e) ? 'Sim' : 'Não'), null, ['Sim', 'Não'])],
+    function (o) { o['Custo unitário (R$)'] = num(o['Custo unitário (R$)']); o['Estoque mínimo'] = num(o['Estoque mínimo']); return apiT('salvarLinha', 'Estoque', l || null, o); });
+}
+
+/* ================= App do técnico (celular) ================= */
+var TT = '', TM = null;
+function appTecnico() {
+  try { TT = localStorage.getItem('ttk') || ''; } catch (e) {}
+  if (TT) return carregarTec();
+  $('#app').style.display = 'none'; $('#login').style.display = 'block';
+  $('#login').innerHTML = '<div class="card"><h2 style="margin-top:0">🧑‍🔧 App do técnico</h2><div class="sub">Entre com seu nome e seu PIN.</div><label>Seu nome</label><input id="tn" autocomplete="username"><label>PIN</label><input id="tp" type="password" inputmode="numeric">' +
+    '<div style="margin-top:14px"><button class="pri" id="tb">Entrar</button></div><div id="te" style="color:#f87171;margin-top:10px"></div><div class="sub" style="margin-top:16px">Dica: no celular, toque em ⋮ (ou Compartilhar) → "Adicionar à tela inicial" para virar um aplicativo.</div>' +
+    (MODO === 'escritorio' ? '<div style="margin-top:12px"><a href="javascript:void 0" onclick="MODO_ATUAL=\'escritorio\';telaLogin()">← Voltar ao sistema do escritório</a></div>' : '') + '</div>';
+  $('#tb').onclick = function () { $('#te').textContent = ''; api('entrarTecnico', $('#tn').value, $('#tp').value).then(function (r) { TT = r.token; try { localStorage.setItem('ttk', TT); localStorage.setItem('tnome', r.nome); } catch (e) {} carregarTec(); }).catch(function (e) { $('#te').textContent = e.message; }); };
+}
+function sairTec() { TT = ''; try { localStorage.removeItem('ttk'); } catch (e) {} appTecnico(); }
+function carregarTec() {
+  $('#login').style.display = 'block'; $('#app').style.display = 'none';
+  $('#login').style.maxWidth = '560px'; $('#login').style.margin = '12px auto';
+  $('#login').innerHTML = '<div class="vazio">Carregando…</div>';
+  api('meuMaterial', TT).then(function (m) { TM = m; telaTec(); }).catch(function (e) { if (/SESSAO/.test(e.message)) sairTec(); else $('#login').innerHTML = '<div class="card">' + esc(e.message) + '<br><button onclick="carregarTec()">Tentar de novo</button></div>'; });
+}
+function telaTec() {
+  var m = TM, cods = Object.keys(m.itens);
+  $('#login').innerHTML = '<div class="topo"><div><h2>🧑‍🔧 ' + esc(m.nome) + '</h2><div class="sub">Material com você: ' + brl(m.valor) + '</div></div><div class="lin"><button class="pq" onclick="carregarTec()">🔄</button><button class="pq" onclick="sairTec()">Sair</button></div></div>' +
+    '<div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px"><button class="pri" style="padding:14px" onclick="tecUso()">🏠 Instalei no cliente</button><button style="padding:14px" onclick="tecPedir()">📥 Pedir material</button><button style="padding:14px" onclick="tecPerda()">🚫 Perda / defeito</button><button style="padding:14px" onclick="tecHist()">📜 Meus movimentos</button><button style="padding:14px;grid-column:1/-1" onclick="tecCompra()">🧾 Comprei material na loja</button></div>' +
+    '<div class="card"><h3>📦 Meu material</h3>' + (cods.length ? cods.map(function (k) { var it = m.itens[k]; var ss = m.seriais.filter(function (s) { return s.codigo === k; }).map(function (s) { return s.serial; }); return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + it.qtd + ' ' + esc(it.unidade) + '</b> ' + esc(it.produto) + ' <span class="chip ' + (it.dias >= 7 ? 'al' : 'ok') + '">' + it.dias + ' dias</span>' + (ss.length ? '<div class="sub">🏷️ ' + esc(ss.join(', ')) + '</div>' : '') + '</div>'; }).join('') : '<div class="vazio">Nenhum material com você.</div>') + '</div>' +
+    '<div class="card" style="margin-top:12px"><h3>🛠️ Minhas OS abertas</h3>' + (m.os.length ? m.os.map(function (o) { return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>OS ' + esc(o.numero) + '</b> — ' + esc(o.cliente) + ' <span class="sub">' + esc(o.bairro) + '</span><div class="sub">' + esc(o.tipo) + ': ' + esc(o.descricao) + '</div><button class="pq" onclick="tecUso(\'' + esc(o.numero) + '\',\'' + esc(o.cliente) + '\')">Lançar material desta OS</button></div>'; }).join('') : '<div class="vazio">Nenhuma OS aberta para você.</div>') + '</div>' +
+    ((m.compras || []).length ? '<div class="card" style="margin-top:12px"><h3>🧾 Minhas compras</h3>' + m.compras.map(function (c) { return '<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>' + esc(c.id) + '</b> ' + esc(c.loja) + ' ' + brl(c.valor) + ' — <b>' + esc(c.situacao) + '</b> <span class="sub">' + esc(c.data) + ' ' + esc(c.resposta) + '</span></div>'; }).join('') + '</div>' : '') +
+    '<div class="card" style="margin-top:12px"><h3>📥 Meus pedidos</h3>' + (m.pedidos.length ? m.pedidos.map(function (p) { return '<div style="padding:6px 0;border-bottom:1px solid var(--bd)">' + esc(p['Quantidade']) + ' x ' + esc(p['Produto']) + ' — <b>' + esc(p['Situação']) + '</b> <span class="sub">' + esc(p['Data']) + ' ' + esc(p['Resposta']) + '</span></div>'; }).join('') : '<div class="vazio">Nenhum pedido.</div>') + '</div>';
+}
+function tecForm(titulo, corpo, enviar) {
+  abrirModal('<h3>' + titulo + '</h3>' + corpo + '<div id="tr" style="margin-top:10px"></div><div class="lin" style="margin-top:14px"><button class="pri" id="tbs" style="padding:12px 18px">Enviar</button><button onclick="fecharModal()">Cancelar</button></div>');
+  $('#tbs').onclick = function () { $('#tbs').disabled = true; $('#tbs').textContent = 'Enviando…'; enviar().then(function (r) { fecharModal(); toast(r, 5000); carregarTec(); }).catch(function (e) { $('#tr').innerHTML = '<span style="color:#f87171">' + esc(e.message) + '</span>'; $('#tbs').disabled = false; $('#tbs').textContent = 'Enviar'; }); };
+}
+function opcoesMeuMaterial() { return Object.keys(TM.itens).map(function (k) { return '<option value="' + esc(k) + '">' + esc(TM.itens[k].produto) + ' (' + TM.itens[k].qtd + ')</option>'; }).join(''); }
+function seriaisDe(k) { return TM.seriais.filter(function (s) { return s.codigo === k; }); }
+function blocoSeriais() { return '<div id="tsx"></div>'; }
+function marcarLido(v) { var achou = 0; document.querySelectorAll('.tss').forEach(function (e) { if (v.map(function (x) { return x.toUpperCase(); }).indexOf(e.value.toUpperCase()) >= 0) { e.checked = true; achou++; } }); if (!achou) toast('Esse serial não está com você: ' + v.join(', '), 6000); }
+function atualizaSeriais() { var k = $('#tc').value, ss = seriaisDe(k); $('#tsx').innerHTML = ss.length ? '<label>Qual serial? (marque ou <a href="javascript:void 0" onclick="lerCodigoFoto(marcarLido)">📷 leia a etiqueta</a>)</label>' + ss.map(function (s) { return '<label style="display:block;color:var(--tx)"><input type="checkbox" class="tss" value="' + esc(s.serial) + '" style="width:auto"> ' + esc(s.serial) + '</label>'; }).join('') : ''; var q = $('#tq'); if (q) q.parentNode.style.display = ss.length ? 'none' : ''; }
+function seriaisMarcados() { var s = []; document.querySelectorAll('.tss:checked').forEach(function (e) { s.push(e.value); }); return s; }
+function tecUso(os, cliente) {
+  if (!Object.keys(TM.itens).length) { toast('Você não tem material para lançar.'); return; }
+  tecForm('🏠 Instalei no cliente', '<label>Nº da OS</label><input id="to" value="' + esc(os || '') + '" inputmode="numeric"><label>Cliente</label><input id="tcl" list="lcl" value="' + esc(cliente || '') + '"><datalist id="lcl">' + TM.clientes.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
+    '<label>Material</label><select id="tc">' + opcoesMeuMaterial() + '</select><div><label>Quantidade</label><input id="tq" type="number" value="1"></div>' + blocoSeriais() +
+    '<label>📷 Foto do aparelho instalado (mostrando a etiqueta)' + (TM.exigeFoto ? ' — obrigatória para aparelho com serial' : '') + '</label><input type="file" accept="image/*" capture="environment" id="tf"><div class="sub" style="margin-top:6px">📍 A localização do celular é registrada junto.</div>',
+    function () {
+      var ss = seriaisMarcados();
+      return Promise.all([lerFoto('#tf'), lerLocal()]).then(function (r) {
+        return api('registrarUsoTecnico', TT, { codigo: $('#tc').value, quantidade: ss.length || $('#tq').value, seriais: ss.join('\n'), cliente: $('#tcl').value, os: $('#to').value, foto: r[0], local: r[1] });
+      });
+    });
+  $('#tc').onchange = atualizaSeriais; atualizaSeriais();
+}
+function tecPerda() {
+  if (!Object.keys(TM.itens).length) { toast('Você não tem material.'); return; }
+  tecForm('🚫 Perda ou defeito', '<label>Material</label><select id="tc">' + opcoesMeuMaterial() + '</select><div><label>Quantidade</label><input id="tq" type="number" value="1"></div>' + blocoSeriais() +
+    '<label>O que aconteceu? (obrigatório)</label><textarea id="tx" rows="3"></textarea><label>📷 Foto (obrigatória)</label><input type="file" accept="image/*" capture="environment" id="tf"><div class="sub">O dono é avisado na hora.</div>',
+    function () { var ss = seriaisMarcados(); return lerFoto('#tf').then(function (f) { return api('registrarUsoTecnico', TT, { acao: 'perda', codigo: $('#tc').value, quantidade: ss.length || $('#tq').value, seriais: ss.join('\n'), obs: $('#tx').value, foto: f }); }); });
+  $('#tc').onchange = atualizaSeriais; atualizaSeriais();
+}
+function tecPedir() {
+  tecForm('📥 Pedir material', '<label>Material</label><select id="tc">' + TM.produtos.map(function (p) { return '<option value="' + esc(p.codigo) + '">' + esc(p.produto) + '</option>'; }).join('') + '</select><label>Quantidade</label><input id="tq" type="number" value="1"><label>Para qual OS / cliente?</label><input id="tx">',
+    function () { return api('pedirMaterial', TT, $('#tc').value, $('#tq').value, $('#tx').value); });
+}
+function tecHist() {
+  abrirModal('<h3>📜 Meus últimos movimentos</h3>' + tabela([['Protocolo', function (m) { return esc(m.protocolo) + '<div class="sub">' + esc(m.data) + '</div>'; }], ['O que', function (m) { return esc(m.tipo) + ': ' + esc(m.qtd) + ' ' + esc(m.produto) + (m.cliente ? ' → ' + esc(m.cliente) : '') + '<div class="sub">' + esc(m.serial) + '</div>'; }]], TM.ultimos, 'Nada ainda.') + '<div style="margin-top:12px"><button onclick="fecharModal()">Fechar</button></div>');
+}
+
+/* ---------- Comunicação ---------- */
+PAGINAS.comunicacao = function () {
+  var bairros = []; D.clientes.forEach(function (c) { if (c['Bairro'] && bairros.indexOf(c['Bairro']) < 0) bairros.push(c['Bairro']); });
+  var equips = D.equipamentos.map(function (e) { return e['Nome']; });
+  $('#main').innerHTML = topo('Comunicação com clientes', 'Monte a mensagem, escolha quem recebe e envie pelo WhatsApp.') +
+    '<div class="grid g2"><div class="card"><label>Para quem</label><select id="cq"><option value="todos">Todos os clientes ativos</option><option value="atraso">Só quem está em atraso</option>' +
+    bairros.map(function (b) { return '<option value="b:' + esc(b) + '">Bairro: ' + esc(b) + '</option>'; }).join('') + equips.map(function (e) { return '<option value="e:' + esc(e) + '">Ligados em: ' + esc(e) + '</option>'; }).join('') + '</select>' +
+    '<label>Mensagem (use {nome} para o primeiro nome)</label><textarea id="ct" rows="6">Olá {nome}! Aviso do ' + esc(D.nome) + ': </textarea><div class="lin" style="margin-top:10px"><button onclick="iaMsg()">🤖 IA escreve</button><button class="pri" onclick="listaCom()">Montar lista</button></div></div>' +
+    '<div class="card"><h3>Lista de envio</h3><div id="cl" class="vazio">Clique em "Montar lista".</div></div></div>';
+};
+function iaMsg() { var o = prompt('Qual o objetivo da mensagem? (ex.: manutenção amanhã das 2h às 4h no Centro)'); if (!o) return; toast('Escrevendo…'); apiT('escreverMensagem', o).then(function (t) { $('#ct').value = t; toast('Pronto. Revise antes de enviar.'); }).catch(function (e) { toast(e.message); }); }
+function listaCom() {
+  var q = $('#cq').value, t = $('#ct').value;
+  var l = D.clientes.filter(function (c) { if (!c['WhatsApp'] || c['Aceita mensagens'] === 'Não' || c['Status'] === 'Cancelado') return false; if (q === 'todos') return c['Status'] === 'Ativo'; if (q === 'atraso') return num(c['Valor em atraso (R$)']) > 0; if (q.indexOf('b:') === 0) return c['Bairro'] === q.slice(2); if (q.indexOf('e:') === 0) return c['Equipamento'] === q.slice(2); return false; });
+  $('#cl').className = ''; $('#cl').innerHTML = '<div class="sub">' + l.length + ' clientes. Clique em cada um para abrir o WhatsApp com a mensagem pronta.</div>' + l.map(function (c) {
+    return '<div class="lin" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--bd)"><span>' + esc(c['Nome']) + ' <span class="sub">' + esc(c['WhatsApp']) + '</span></span><a class="chip ok" target="_blank" onclick="this.className=\'chip nt\';this.textContent=\'Enviado ✓\'" href="' + wa(c['WhatsApp'], t.split('{nome}').join(String(c['Nome']).split(' ')[0])) + '">Enviar</a></div>'; }).join('');
+}
+
+/* ---------- Copiloto ---------- */
+var CHAT = [];
+PAGINAS.copiloto = function () {
+  $('#main').innerHTML = topo('💬 Copiloto IA', D.ia ? 'Pergunte em português. Ele responde lendo seus dados de agora.' : 'Sem a chave da IA ele mostra o resumo. Coloque a chave em Configurações para conversar livremente.') +
+    '<div class="card"><div class="lin" style="margin-bottom:10px">' + ['O que faço primeiro hoje?', 'Como está a rede?', 'Quem preciso cobrar?', 'Quem pode cancelar?'].map(function (p) { return '<button class="pq" onclick="perg(this.textContent)">' + p + '</button>'; }).join('') + '</div>' +
+    '<div class="chat" id="cc">' + CHAT.map(function (m) { return '<div class="msg ' + m[0] + '">' + esc(m[1]) + '</div>'; }).join('') + '</div><div class="lin" style="margin-top:10px;flex-wrap:nowrap"><input id="cp" placeholder="Sua pergunta…"><button class="pri" onclick="perg()">Perguntar</button></div></div>';
+  $('#cp').onkeydown = function (e) { if (e.key === 'Enter') perg(); };
+};
+function perg(t) {
+  t = t || $('#cp').value.trim(); if (!t) return; CHAT.push(['eu', t]); CHAT.push(['ele', 'Pensando…']); PAGINAS.copiloto();
+  apiT('perguntarCopiloto', t).then(function (r) { CHAT[CHAT.length - 1] = ['ele', r]; }).catch(function (e) { CHAT[CHAT.length - 1] = ['ele', 'Erro: ' + e.message]; }).then(function () { if (PAG === 'copiloto') PAGINAS.copiloto(); $('#cc').scrollTop = 1e6; });
+}
+
+/* ---------- Configurações ---------- */
+PAGINAS.config = function () {
+  $('#main').innerHTML = topo('Configurações') + '<div class="card vazio">Carregando…</div>';
+  apiT('lerConfig').then(function (c) {
+    var sn = function (k, r) { return campo(k, r, c[k], null, ['sim', 'nao']); };
+    $('#main').innerHTML = topo('Configurações', 'Tudo fica guardado no seu Google. Chaves e senhas não aparecem na planilha.') +
+      '<div class="grid g2"><div class="card"><h3>🤖 Assistente e avisos</h3><div class="f2" id="cf">' +
+      campo('nome_provedor', 'Nome do provedor', c.nome_provedor) + campo('email_avisos', 'E-mail para avisos (vazio = ' + esc(c.email_dono) + ')', c.email_avisos) + sn('avisos_email', 'Avisar por e-mail') +
+      campo('telegram_token', 'Telegram: token do robô', c.telegram_token) + campo('telegram_chat', 'Telegram: seu chat id', c.telegram_chat) +
+      campo('cpu_alerta', 'Alerta de CPU acima de (%)', c.cpu_alerta, 'number') + campo('temp_alerta', 'Alerta de temperatura acima de (°C)', c.temp_alerta, 'number') +
+      campo('queda_pppoe_pct', 'Queda de clientes: alerta se cair mais de (%)', c.queda_pppoe_pct, 'number') + campo('os_apos_min', 'Abrir OS urgente se durar mais de (min)', c.os_apos_min, 'number') +
+      sn('bloqueio_automatico', 'Bloquear sozinho quem passar da tolerância') + sn('bloqueio_na_rb', 'Bloquear/liberar também na RB (PPPoE)') +
+      campo('anthropic_key', 'Chave da IA (Anthropic) — opcional', c.anthropic_key) + campo('pix_chave', 'Chave PIX (o atendente envia ao cliente)', c.pix_chave) +
+      campo('whatsapp_url', 'WhatsApp: URL de envio do gateway', c.whatsapp_url) + campo('whatsapp_token', 'WhatsApp: token do gateway', c.whatsapp_token) + campo('whatsapp_dono', 'Seu WhatsApp (para avisos)', c.whatsapp_dono) +
+      '<div style="grid-column:1/-1"><h3 style="margin:16px 0 0">📦 Regras do estoque</h3></div>' +
+      sn('estoque_exige_pin', 'Retirada e devolução só com PIN do técnico') + sn('estoque_exige_foto', 'Foto obrigatória ao instalar aparelho com serial') + sn('estoque_exige_gps', 'Localização obrigatória ao instalar') +
+      campo('estoque_dias_alerta', 'Avisar material parado com o técnico após (dias)', c.estoque_dias_alerta, 'number') + campo('estoque_dias_bloqueio', 'Bloquear novas retiradas após (dias parado)', c.estoque_dias_bloqueio, 'number') +
+      '</div><div class="lin" style="margin-top:14px"><button class="pri" id="bsc">Salvar</button><button onclick="acao(apiT(\'testarAviso\'))">🔔 Testar aviso</button></div></div>' +
+      '<div class="card"><h3>▶️ Vigia 24 horas</h3><p>' + (c.automacao_ligada ? '🟢 Ligado: lê as RBs a cada 5 minutos e manda o resumo do dia às 7h.' : '🟡 Desligado.') + '</p><button onclick="ligarVigia()">' + (c.automacao_ligada ? 'Religar' : 'Ligar agora') + '</button>' +
+      '<h3 style="margin-top:20px">🧑‍🔧 App do técnico</h3><div class="sub">Mande este link para cada técnico salvar na tela inicial do celular. Ele entra com o nome e o PIN dele.</div><input readonly value="' + esc(c.app_tecnico) + '" onclick="this.select()">' +
+      '<h3 style="margin-top:20px">💬 Webhook do WhatsApp</h3><div class="sub">No seu gateway (Evolution API, Z-API…), aponte as mensagens recebidas para:</div><input readonly value="' + esc(c.webhook) + '" onclick="this.select()">' +
+      '<h3 style="margin-top:20px">🔑 Trocar senha do sistema</h3><label>Senha atual</label><input type="password" id="sa"><label>Nova senha</label><input type="password" id="sn1"><div style="margin-top:10px"><button onclick="acao(apiT(\'trocarSenha\',$(\'#sa\').value,$(\'#sn1\').value),\'Senha trocada\')">Trocar senha</button></div></div></div>';
+    $('#bsc').onclick = function () { var o = {}; document.querySelectorAll('#cf [data-k]').forEach(function (e) { o[e.getAttribute('data-k')] = e.value; }); acao(apiT('salvarConfig', o), 'Configurações salvas'); };
+  }).catch(function (e) { toast(e.message); });
+};
+
+/* ---------- Início ---------- */
+try { TK = sessionStorage.getItem('ptk') || ''; } catch (e) {}
+if (MODO === 'tecnico') appTecnico(); else if (TK) iniciar(); else telaLogin();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "provedor-ia",
+  "version": "1.0.0",
+  "description": "Sistema de gestão para provedor de internet com IA: clientes, monitoramento, estoque, financeiro, ordens de serviço e comunicação.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --no-warnings server/index.js",
+    "dev": "node --no-warnings --watch server/index.js",
+    "seed": "node --no-warnings server/seed.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "express": "^5.3.0"
+  }
+}

@@ -1,0 +1,15 @@
+/* =====================================================================
+   COMO INSTALAR (5 minutos, uma vez só)
+   1. Aperte Ctrl+A e depois Ctrl+C neste documento (copia tudo).
+   2. Abra  script.new  no navegador (entre com sua conta Google).
+   3. Apague o que estiver escrito lá, aperte Ctrl+V e depois Ctrl+S.
+      Dê o nome "ProvedorIA" ao projeto.
+   4. Clique em  Implantar > Nova implantação > (engrenagem) App da Web.
+        Executar como: Eu
+        Quem pode acessar: Qualquer pessoa
+      Clique em Implantar e depois em Autorizar acesso (escolha sua conta,
+      "Avançado" > "Acessar ProvedorIA" > Permitir).
+   5. Copie o link que termina em /exec. Esse é o endereço do sistema.
+      Abra no navegador, crie a sua senha e pronto.
+   6. Dentro do sistema: Rede / RBs > "Ligar vigia 24h".
+   ===================================================================== */
